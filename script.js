@@ -1765,6 +1765,7 @@ class RacingScene {
       right: false,
       up: false,
       down: false,
+      reverse: false,
       drift: false,
     };
 
@@ -1973,6 +1974,7 @@ class RacingScene {
     this.input.right = false;
     this.input.up = false;
     this.input.down = false;
+    this.input.reverse = false;
     this.input.drift = false;
   }
 
@@ -2039,26 +2041,40 @@ class RacingScene {
     const steerAccel = 1650 + (this.car.stats.handling / 100) * 850;
     const maxSteerSpeed = 360 + (this.car.stats.handling / 100) * 120;
 
-    // 1. Forward Speed (smooth arcade auto-cruise + throttle/brake + nitro surge)
+    // 1. Forward Speed, Dedicated Braking & Reverse Gear
     if (this.player.nitroActive) {
       this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
-      this.camera.shake = Math.max(this.camera.shake, 2.2);
+      this.camera.shake = Math.max(this.camera.shake, 1.8);
+    } else if (this.input.down) {
+      // Dedicated Brake: smoothly decelerates to a full stop (0) without reversing
+      if (this.player.speed > 0) {
+        this.player.speed = Math.max(0, this.player.speed - 620 * dt);
+      } else if (this.player.speed < 0) {
+        this.player.speed = Math.min(0, this.player.speed + 480 * dt);
+      }
+    } else if (this.input.reverse) {
+      // Dedicated Reverse Gear: smoothly slows down and reverses up to -160 px/s
+      this.player.speed = Math.max(-160, this.player.speed - 420 * dt);
     } else if (this.input.up) {
       this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
-    } else if (this.input.down) {
-      this.player.speed = Math.max(95, this.player.speed - 520 * dt);
     } else {
-      if (this.player.speed < cruiseSpeed) {
-        this.player.speed = Math.min(cruiseSpeed, this.player.speed + 190 * dt);
+      // Natural rolling resistance toward gentle cruise or stop from reverse
+      if (this.player.speed < 0) {
+        this.player.speed = Math.min(0, this.player.speed + 240 * dt);
+      } else if (this.player.speed < cruiseSpeed) {
+        this.player.speed = Math.min(cruiseSpeed, this.player.speed + 165 * dt);
       } else {
-        this.player.speed = Math.max(cruiseSpeed, this.player.speed - 95 * dt);
+        this.player.speed = Math.max(cruiseSpeed, this.player.speed - 110 * dt);
       }
     }
 
-    // 2. Smooth Lateral Steering & Realistic Drifting Physics
-    const steerDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    // 2. Realistic Speed-Sensitive Steering & Drifting Physics
+    const rawSteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    const reverseSign = this.player.speed < -10 ? -1 : 1;
+    const steerDir = rawSteer * reverseSign;
+    const speedSteerFactor = Math.min(1, 0.38 + Math.abs(this.player.speed) / 380);
     const isDrifting =
-      steerDir !== 0 &&
+      rawSteer !== 0 &&
       this.player.speed > 260 &&
       (this.input.drift || (Math.abs(this.player.vx) > 250 && this.player.speed > 430));
 
@@ -2069,8 +2085,8 @@ class RacingScene {
     const isSnow = this.level.id === 10;
     const driftBoostSteer = 1 + this.player.driftIntensity * 0.35;
     if (steerDir !== 0) {
-      this.player.vx += steerDir * steerAccel * driftBoostSteer * (isRain ? 0.86 : isSnow ? 0.8 : 1) * dt;
-      const cap = maxSteerSpeed * (1 + this.player.driftIntensity * 0.25);
+      this.player.vx += steerDir * steerAccel * speedSteerFactor * driftBoostSteer * (isRain ? 0.86 : isSnow ? 0.8 : 1) * dt;
+      const cap = maxSteerSpeed * speedSteerFactor * (1 + this.player.driftIntensity * 0.25);
       this.player.vx = Math.max(-cap, Math.min(cap, this.player.vx));
     } else {
       const gripDamp = isSnow ? 0.085 : isRain ? 0.048 : this.player.driftIntensity > 0.2 ? 0.015 : 0.0014;
@@ -3434,13 +3450,31 @@ class RacingScene {
   #drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled) {
     const { accent } = this.world;
 
-    // Asphalt surface
+    // Asphalt surface with subtle lane tire-wear grooves & aggregate texture
     const roadGrad = ctx.createLinearGradient(roadCenterX - roadHalfW, 0, roadCenterX + roadHalfW, 0);
-    roadGrad.addColorStop(0, "#101624");
-    roadGrad.addColorStop(0.5, "#182136");
-    roadGrad.addColorStop(1, "#101624");
+    roadGrad.addColorStop(0, "#12161f");
+    roadGrad.addColorStop(0.5, "#191f2c");
+    roadGrad.addColorStop(1, "#12161f");
     ctx.fillStyle = roadGrad;
     ctx.fillRect(roadCenterX - roadHalfW, 0, roadHalfW * 2, height);
+
+    // Subtle longitudinal tire-wear grooves
+    ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+    for (const laneFrac of [-0.72, -0.24, 0.24, 0.72]) {
+      const lx = roadCenterX + roadHalfW * laneFrac;
+      ctx.fillRect(lx - 14, 0, 7, height);
+      ctx.fillRect(lx + 7, 0, 7, height);
+    }
+
+    // Subtle scrolling asphalt grain flecks
+    const grainStep = 110;
+    const grainOffset = this.camera.y % grainStep;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
+    for (let y = grainOffset - grainStep; y < height + grainStep; y += grainStep) {
+      ctx.fillRect(roadCenterX - roadHalfW * 0.62, y, 3, 4);
+      ctx.fillRect(roadCenterX + roadHalfW * 0.38, y + 44, 3, 4);
+      ctx.fillRect(roadCenterX - roadHalfW * 0.14, y + 78, 2, 3);
+    }
 
     // Level 9: Moving Bridge Deck Sections
     if (this.level.id === 9) {
@@ -4457,9 +4491,13 @@ class RacingScene {
         const w = obs.w;
         const h = obs.h;
 
-        // Shadow
-        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-        ctx.fillRect(-w * 0.52, -h * 0.46, w * 1.04, h * 0.94);
+        // Soft Multi-Layer Contact Shadow
+        ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.58 + 4, -h * 0.46 + 5, w * 1.16, h * 1.0, 10);
+        ctx.fill();
+        ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
+        ctx.fillRect(-w * 0.5, -h * 0.44 + 2, w, h * 0.92);
 
         // Tires
         ctx.fillStyle = "#07090f";
@@ -4554,21 +4592,28 @@ class RacingScene {
       ctx.fill();
     }
 
-    // 2. Underglow & Shadow
+    // 2. Soft Multi-Layer Ground Shadow & Restrained Underglow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.6 + 4, -h * 0.46 + 6, w * 1.2, h * 1.02, 12);
+    ctx.fill();
     if (glowEnabled) {
       ctx.shadowColor = c.accent;
-      ctx.shadowBlur = 20;
+      ctx.shadowBlur = 10;
     }
-    ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
-    ctx.fillRect(-w * 0.52, -h * 0.46, w * 1.04, h * 0.94);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.68)";
+    ctx.fillRect(-w * 0.5, -h * 0.44, w, h * 0.92);
     ctx.shadowBlur = 0;
 
-    // 3. Wheels
+    // 3. Wheels & Side Mirrors
     ctx.fillStyle = "#07090f";
     for (const wy of [-h * 0.34, h * 0.16]) {
       ctx.fillRect(-w * 0.56, wy, 7, 16);
       ctx.fillRect(w * 0.56 - 7, wy, 7, 16);
     }
+    ctx.fillStyle = c.bodyTop;
+    ctx.fillRect(-w * 0.58, -h * 0.14, 6, 8);
+    ctx.fillRect(w * 0.52, -h * 0.14, 6, 8);
 
     // 4. Car Body
     const bodyGrad = ctx.createLinearGradient(0, -h * 0.5, 0, h * 0.5);
@@ -4593,27 +4638,40 @@ class RacingScene {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // 5. Racing Stripe
+    // 5. Racing Stripe & Hood Vents
     ctx.fillStyle = c.stripeA;
     ctx.fillRect(-4, -h * 0.46, 8, h * 0.9);
+    ctx.fillStyle = "rgba(5, 7, 13, 0.72)";
+    ctx.fillRect(-w * 0.28, -h * 0.34, 6, 10);
+    ctx.fillRect(w * 0.28 - 6, -h * 0.34, 6, 10);
 
     // 6. Cockpit Windshield & Roof
     ctx.fillStyle = "#091326";
     ctx.fillRect(-w * 0.28, -h * 0.18, w * 0.56, h * 0.38);
-    ctx.fillStyle = "rgba(180, 245, 255, 0.22)";
-    ctx.fillRect(-w * 0.22, -h * 0.15, w * 0.44, h * 0.12);
+    ctx.fillStyle = "rgba(210, 230, 250, 0.24)";
+    ctx.fillRect(-w * 0.22, -h * 0.15, w * 0.44, h * 0.11);
 
-    // 7. Rear Spoiler & LED Taillights
+    // 7. Rear Spoiler, Brake Flare & Reverse Lights
     ctx.fillStyle = "#0c111f";
     ctx.fillRect(-w * 0.46, h * 0.36, w * 0.92, 7);
 
-    ctx.fillStyle = c.taillight;
+    const isBraking = this.input.down && this.player.speed > 0;
+    const isReversing = this.player.speed < -5;
+    ctx.fillStyle = isBraking ? "#ff3b5c" : c.taillight;
     if (glowEnabled) {
-      ctx.shadowColor = c.taillight;
-      ctx.shadowBlur = 12;
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = isBraking ? 14 : 6;
     }
     ctx.fillRect(-w * 0.4, h * 0.44, w * 0.25, 4);
     ctx.fillRect(w * 0.15, h * 0.44, w * 0.25, 4);
+
+    if (isReversing) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = 8;
+      ctx.fillRect(-w * 0.12, h * 0.44, w * 0.09, 4);
+      ctx.fillRect(w * 0.03, h * 0.44, w * 0.09, 4);
+    }
 
     // 8. Blue Afterburner Nitro Flames Behind Car
     if (this.player.nitroIntensity > 0.05) {
@@ -4898,6 +4956,7 @@ class FuelRushApp {
     bindTouchControl("touch-right", "right");
     bindTouchControl("touch-gas", "up");
     bindTouchControl("touch-brake", "down");
+    bindTouchControl("touch-reverse", "reverse");
     bindTouchControl("touch-drift", "drift");
 
     document.getElementById("btn-nitro")?.addEventListener("click", () => {
@@ -4931,7 +4990,8 @@ class FuelRushApp {
         if (e.key === "ArrowLeft" || k === "a") this.racingScene.input.left = true;
         if (e.key === "ArrowRight" || k === "d") this.racingScene.input.right = true;
         if (e.key === "ArrowUp" || k === "w") this.racingScene.input.up = true;
-        if (e.key === "ArrowDown" || k === "s") this.racingScene.input.down = true;
+        if (e.key === "ArrowDown" || k === "s" || k === "b") this.racingScene.input.down = true;
+        if (k === "r") this.racingScene.input.reverse = true;
         if (e.key === " " || e.key === "Shift") this.racingScene.input.drift = true;
         if (k === "n" || k === "e") this.racingScene.activateNitro();
       }
@@ -4942,7 +5002,8 @@ class FuelRushApp {
       if (e.key === "ArrowLeft" || k === "a") this.racingScene.input.left = false;
       if (e.key === "ArrowRight" || k === "d") this.racingScene.input.right = false;
       if (e.key === "ArrowUp" || k === "w") this.racingScene.input.up = false;
-      if (e.key === "ArrowDown" || k === "s") this.racingScene.input.down = false;
+      if (e.key === "ArrowDown" || k === "s" || k === "b") this.racingScene.input.down = false;
+      if (k === "r") this.racingScene.input.reverse = false;
       if (e.key === " " || e.key === "Shift") this.racingScene.input.drift = false;
     });
 
@@ -5433,7 +5494,9 @@ class FuelRushApp {
       const lowFuelBanner = document.getElementById("low-fuel-warning");
 
       if (speedEl) {
-        speedEl.innerHTML = `${Math.round(this.hudDisplay.speed)} <small>KM/H</small>`;
+        const kmh = Math.abs(Math.round(this.hudDisplay.speed));
+        const unit = this.racingScene.player.speed < -5 ? "REV" : "KM/H";
+        speedEl.innerHTML = `${kmh} <small>${unit}</small>`;
       }
       if (distEl) {
         const km = (this.racingScene.player.distancePx / 3200).toFixed(2);
