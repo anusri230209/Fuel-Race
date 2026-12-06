@@ -1598,7 +1598,32 @@ const TRAFFIC_ARCHETYPES = Object.freeze([
   { kind: "snowbank", w: 52, h: 32, speed: 0, body: "#e8f6ff", accent: "#66e3ff" },
   { kind: "machinery", w: 60, h: 34, speed: 0, body: "#2a323d", accent: "#ffb800" },
   { kind: "laser", w: 68, h: 16, speed: 0, body: "#140818", accent: "#ff2a55" },
+  { kind: "movingBarrier", w: 58, h: 24, speed: 0, body: "#261a14", accent: "#d4a853" },
+  { kind: "roadblock", w: 84, h: 26, speed: 0, body: "#1d222b", accent: "#d9485f" },
 ]);
+
+const LEVEL_CONFIGS = Object.freeze({
+  1:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.65, 0, 0.65],                pool: [0, 2],           maxActive: 3, spawnMin: 1.7,  spawnRand: 0.6,  speedMult: 0.85, fuelPattern: "center",      challenge: "GENTLE COUNTRYSIDE" },
+  2:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 1, 2, 3],     maxActive: 5, spawnMin: 0.85, spawnRand: 0.45, speedMult: 1.0,  fuelPattern: "alternating", challenge: "MULTI-LANE RUSH" },
+  3:  { widthFrac: 0.33, maxHalfW: 238, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 1, 4, 11],    maxActive: 4, spawnMin: 1.05, spawnRand: 0.5,  speedMult: 1.0,  fuelPattern: "edges",       challenge: "SPLIT DECISIONS" },
+  4:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 2, 4, 11],    maxActive: 4, spawnMin: 1.0,  spawnRand: 0.5,  speedMult: 0.95, fuelPattern: "zigzag",      challenge: "WET HYDROPLANE" },
+  5:  { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.68, 0, 0.68],                pool: [0, 1, 5, 5],     maxActive: 4, spawnMin: 0.95, spawnRand: 0.5,  speedMult: 1.05, fuelPattern: "slalom",      challenge: "DESERT ROCKFALL" },
+  6:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 3, 10],    maxActive: 5, spawnMin: 0.78, spawnRand: 0.4,  speedMult: 1.25, fuelPattern: "leftBias",    challenge: "NIGHT INTERCEPTORS" },
+  7:  { widthFrac: 0.25, maxHalfW: 178, lanes: [-0.58, 0, 0.58],                pool: [0, 2, 5],        maxActive: 3, spawnMin: 1.15, spawnRand: 0.55, speedMult: 0.9,  fuelPattern: "edges",       challenge: "NARROW SWITCHBACKS" },
+  8:  { widthFrac: 0.31, maxHalfW: 222, lanes: [-0.66, 0, 0.66],                pool: [0, 1, 4, 5],     maxActive: 4, spawnMin: 1.0,  spawnRand: 0.5,  speedMult: 1.0,  fuelPattern: "rightBias",   challenge: "FOREST CURVES" },
+  9:  { widthFrac: 0.31, maxHalfW: 225, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 1, 6, 6, 10], maxActive: 5, spawnMin: 0.9,  spawnRand: 0.45, speedMult: 1.05, fuelPattern: "zigzag",      challenge: "MOVING BRIDGE DECKS" },
+  10: { widthFrac: 0.30, maxHalfW: 218, lanes: [-0.66, 0, 0.66],                pool: [0, 2, 7, 7, 11], maxActive: 4, spawnMin: 0.92, spawnRand: 0.48, speedMult: 0.98, fuelPattern: "edges",       challenge: "ICY DRIFT APEX" },
+  11: { widthFrac: 0.32, maxHalfW: 230, lanes: [-0.70, -0.24, 0.24, 0.70],    pool: [1, 3, 5, 5, 10], maxActive: 5, spawnMin: 0.85, spawnRand: 0.45, speedMult: 1.1,  fuelPattern: "slalom",      challenge: "VOLCANIC BOULDERS" },
+  12: { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.74, -0.25, 0.25, 0.74],    pool: [1, 3, 3, 9, 10], maxActive: 5, spawnMin: 0.75, spawnRand: 0.4,  speedMult: 1.3,  fuelPattern: "inner",       challenge: "HYPER SPEEDWAY" },
+  13: { widthFrac: 0.24, maxHalfW: 174, lanes: [-0.55, 0, 0.55],                pool: [0, 1, 5, 11],    maxActive: 3, spawnMin: 1.05, spawnRand: 0.5,  speedMult: 1.02, fuelPattern: "edges",       challenge: "NARROW COASTAL CLIFF" },
+  14: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [2, 4, 8, 8, 11], maxActive: 5, spawnMin: 0.84, spawnRand: 0.44, speedMult: 0.95, fuelPattern: "alternating", challenge: "FACTORY MACHINERY" },
+  15: { widthFrac: 0.33, maxHalfW: 238, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 1, 3, 10, 11],maxActive: 5, spawnMin: 0.8,  spawnRand: 0.42, speedMult: 1.12, fuelPattern: "zigzag",      challenge: "THUNDER BLACKOUT" },
+  16: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 9, 9, 10], maxActive: 5, spawnMin: 0.78, spawnRand: 0.4,  speedMult: 1.18, fuelPattern: "slalom",      challenge: "CYBER LASER GATES" },
+  17: { widthFrac: 0.24, maxHalfW: 176, lanes: [-0.56, 0, 0.56],                pool: [0, 3, 9, 10],    maxActive: 4, spawnMin: 0.92, spawnRand: 0.45, speedMult: 1.12, fuelPattern: "center",      challenge: "NARROW SKYWAY" },
+  18: { widthFrac: 0.28, maxHalfW: 205, lanes: [-0.64, 0, 0.64],                pool: [1, 5, 6, 8, 11], maxActive: 5, spawnMin: 0.82, spawnRand: 0.42, speedMult: 1.08, fuelPattern: "leftBias",    challenge: "CRUMBLING PATHS" },
+  19: { widthFrac: 0.31, maxHalfW: 224, lanes: [-0.70, -0.23, 0.23, 0.70],    pool: [3, 8, 9, 10, 11],maxActive: 5, spawnMin: 0.74, spawnRand: 0.38, speedMult: 1.22, fuelPattern: "rightBias",   challenge: "MULTI-HAZARD RUN" },
+  20: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 8, 9, 10, 11], maxActive: 6, spawnMin: 0.7, spawnRand: 0.36, speedMult: 1.28, fuelPattern: "slalom",  challenge: "ULTIMATE GAUNTLET" },
+});
 
 const EXTREME_LEVEL_THEMES = Object.freeze({
   11: {
@@ -1838,6 +1863,8 @@ class RacingScene {
     this.windLines = [];
     this.bumpCooldown = 0;
     this.fuelSpawnTimer = 0;
+    this.fuelSpawnCount = 0;
+    this.lastTrafficLane = null;
     this.trafficSpawnTimer = 0.8;
     this.puddleSpawnTimer = 1.4;
     this.lightningAlpha = 0;
@@ -1952,6 +1979,8 @@ class RacingScene {
     this.floatingPopups = [];
     this.bumpCooldown = 0;
     this.fuelSpawnTimer = 0.4;
+    this.fuelSpawnCount = 0;
+    this.lastTrafficLane = null;
     this.trafficSpawnTimer = 0.9;
     this.puddleSpawnTimer = 1.3;
     this.lightningAlpha = 0;
@@ -2360,16 +2389,8 @@ class RacingScene {
     this.trafficSpawnTimer -= dt;
     if (this.trafficSpawnTimer <= 0) {
       this.#spawnTrafficEntity(roadHalfW, height);
-      if (this.level.id === 1) {
-        this.trafficSpawnTimer = 1.75 + Math.random() * 0.65;
-      } else if (this.level.id === 2) {
-        this.trafficSpawnTimer = 0.85 + Math.random() * 0.45;
-      } else if (this.level.id === 6) {
-        this.trafficSpawnTimer = 0.78 + Math.random() * 0.42;
-      } else {
-        const levelFactor = Math.max(0.68, 1.18 - (this.level.id - 1) * 0.025);
-        this.trafficSpawnTimer = levelFactor + Math.random() * 0.55;
-      }
+      const cfg = LEVEL_CONFIGS[this.level.id] || LEVEL_CONFIGS[1];
+      this.trafficSpawnTimer = cfg.spawnMin + Math.random() * cfg.spawnRand;
     }
 
     // Cap particle arrays for consistent 60 FPS performance
@@ -2418,8 +2439,12 @@ class RacingScene {
       obs.y += relSpeed * dt;
       obs.phase += dt * 3;
       if (obs.kind === "machinery") {
-        // Level 14: Moving factory machinery arm oscillating across lanes
+        // Moving factory machinery arm oscillating across lanes
         obs.x = Math.sin(obs.phase * 0.9) * (roadHalfW * 0.62);
+      } else if (obs.kind === "movingBarrier") {
+        // Motorized moving barrier sliding smoothly across adjacent lanes
+        const span = roadHalfW * 0.34;
+        obs.x = Math.max(-roadHalfW + 34, Math.min(roadHalfW - 34, obs.baseX + Math.sin(obs.phase * 1.15) * span));
       }
 
       // Forgiving arcade AABB collision check
@@ -2651,51 +2676,40 @@ class RacingScene {
   }
 
   #spawnTrafficEntity(roadHalfW, height) {
-    // Keep road fair and never overcrowded
-    const isLevel1 = this.level.id === 1;
-    const maxActive = isLevel1 ? 3 : 5;
-    if (this.traffic.length >= maxActive) return;
+    const cfg = LEVEL_CONFIGS[this.level.id] || LEVEL_CONFIGS[1];
+    if (this.traffic.length >= cfg.maxActive) return;
 
-    const lanes = [-roadHalfW * 0.72, -roadHalfW * 0.24, roadHalfW * 0.24, roadHalfW * 0.72];
+    const lanes = cfg.lanes.map((f) => roadHalfW * f);
     const spawnY = -height * 0.88;
 
-    // Filter lanes that have safe vertical spacing & avoid blocking all 4 lanes
+    // Always keep at least one full lane open and avoid repeating identical lane arrangements
     const blockedCount = lanes.filter((lx) =>
-      this.traffic.some((t) => Math.abs(t.x - lx) < 28 && Math.abs(t.y - spawnY) < 240)
+      this.traffic.some((t) => Math.abs(t.x - lx) < 32 && Math.abs(t.y - spawnY) < 250)
     ).length;
-    if (blockedCount >= (isLevel1 ? 2 : 3)) return;
+    if (blockedCount >= lanes.length - 1) return;
 
-    const availableLanes = lanes.filter(
-      (lx) => !this.traffic.some((t) => Math.abs(t.x - lx) < 28 && Math.abs(t.y - spawnY) < 220)
+    let availableLanes = lanes.filter(
+      (lx) => !this.traffic.some((t) => Math.abs(t.x - lx) < 32 && Math.abs(t.y - spawnY) < 230)
     );
+    if (availableLanes.length > 1 && this.lastTrafficLane !== null) {
+      const nonRepeat = availableLanes.filter((lx) => Math.abs(lx - this.lastTrafficLane) > 12);
+      if (nonRepeat.length > 0) availableLanes = nonRepeat;
+    }
     if (availableLanes.length === 0) return;
 
     const laneX = availableLanes[Math.floor(Math.random() * availableLanes.length)];
-    const extreme = EXTREME_LEVEL_THEMES[this.level.id];
-    const pool = extreme
-      ? extreme.pool.map((idx) => TRAFFIC_ARCHETYPES[idx])
-      : isLevel1
-        ? TRAFFIC_ARCHETYPES.slice(0, 3)
-        : this.level.id === 2
-          ? TRAFFIC_ARCHETYPES.slice(0, 4)
-          : this.level.id === 5
-            ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[5], TRAFFIC_ARCHETYPES[5]]
-            : this.level.id === 6
-              ? [TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[0]]
-              : this.level.id === 9
-                ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[4], TRAFFIC_ARCHETYPES[6], TRAFFIC_ARCHETYPES[6]]
-                : this.level.id === 10
-                  ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[7], TRAFFIC_ARCHETYPES[7]]
-                  : TRAFFIC_ARCHETYPES.slice(0, 5);
-    const arch = pool[Math.floor(Math.random() * pool.length)];
+    this.lastTrafficLane = laneX;
+    const archIdx = cfg.pool[Math.floor(Math.random() * cfg.pool.length)];
+    const arch = TRAFFIC_ARCHETYPES[archIdx] || TRAFFIC_ARCHETYPES[0];
 
     this.traffic.push({
       x: laneX,
+      baseX: laneX,
       y: spawnY,
       w: arch.w,
       h: arch.h,
       kind: arch.kind,
-      speed: this.level.id === 6 ? arch.speed * 1.25 : arch.speed,
+      speed: arch.speed * cfg.speedMult,
       body: arch.body,
       accent: arch.accent,
       phase: Math.random() * Math.PI * 2,
@@ -2776,21 +2790,33 @@ class RacingScene {
   }
 
   #spawnFuelCanister(roadHalfW, height) {
-    const isSideRoute =
-      Math.random() < 0.36 ||
-      this.level.id === 7 ||
-      this.level.id === 10 ||
-      (this.level.id === 8 && Math.random() < 0.55);
-    let x;
-    if (this.level.id === 7 || this.level.id === 10 || (this.level.id === 8 && isSideRoute)) {
-      const side = Math.random() > 0.5 ? 1 : -1;
-      x = side * (roadHalfW - 25);
-    } else if (isSideRoute) {
-      const side = Math.random() > 0.5 ? 1 : -1;
-      x = side * (roadHalfW - 36);
+    const cfg = LEVEL_CONFIGS[this.level.id] || LEVEL_CONFIGS[1];
+    const idx = this.fuelSpawnCount++;
+    const pattern = cfg.fuelPattern;
+    let x = 0;
+    let isSideRoute = false;
+
+    if (pattern === "edges") {
+      isSideRoute = true;
+      x = (idx % 2 === 0 ? -1 : 1) * (roadHalfW - 26);
+    } else if (pattern === "alternating") {
+      x = (idx % 2 === 0 ? -0.52 : 0.52) * roadHalfW;
+    } else if (pattern === "zigzag") {
+      const seq = [-0.66, 0, 0.66, 0];
+      x = seq[idx % seq.length] * roadHalfW;
+    } else if (pattern === "slalom") {
+      const seq = [-0.72, 0.72, -0.32, 0.32];
+      x = seq[idx % seq.length] * roadHalfW;
+      isSideRoute = Math.abs(seq[idx % seq.length]) > 0.68;
+    } else if (pattern === "leftBias") {
+      x = (idx % 3 === 0 ? 0.25 : -0.68) * roadHalfW;
+    } else if (pattern === "rightBias") {
+      x = (idx % 3 === 0 ? -0.25 : 0.68) * roadHalfW;
+    } else if (pattern === "inner") {
+      x = (idx % 2 === 0 ? -0.24 : 0.24) * roadHalfW;
     } else {
-      const lanes = [-roadHalfW * 0.52, 0, roadHalfW * 0.52];
-      x = lanes[Math.floor(Math.random() * lanes.length)];
+      const seq = [0, -0.45, 0.45];
+      x = seq[idx % seq.length] * roadHalfW;
     }
 
     const isHidden = this.level.id === 6 && Math.random() < 0.45;
@@ -2869,11 +2895,9 @@ class RacingScene {
   }
 
   #getRoadHalfWidth(width) {
-    if (this.level && (this.level.id === 7 || EXTREME_LEVEL_THEMES[this.level.id]?.narrow)) {
-      return Math.min(width * 0.25, 178);
-    }
-    if (this.level && (this.level.id === 8 || this.level.id === 10)) {
-      return Math.min(width * 0.31, 222);
+    const cfg = this.level && LEVEL_CONFIGS[this.level.id];
+    if (cfg) {
+      return Math.min(width * cfg.widthFrac, cfg.maxHalfW);
     }
     return Math.min(width * 0.34, 245);
   }
@@ -3537,10 +3561,14 @@ class RacingScene {
     ctx.stroke();
     ctx.restore();
 
-    // 4-Lane Dashed Dividers (Glowing Cyberpunk Markings in Level 6)
+    // Lane Dashed Dividers matching each level's road layout (3-lane vs 4-lane)
+    const cfg = LEVEL_CONFIGS[this.level.id];
     const dashStep = 84;
     const dashOffset = this.camera.y % dashStep;
-    const laneOffsets = [-roadHalfW * 0.5, 0, roadHalfW * 0.5];
+    const laneOffsets =
+      cfg && cfg.lanes.length === 3
+        ? [-roadHalfW * 0.34, roadHalfW * 0.34]
+        : [-roadHalfW * 0.5, 0, roadHalfW * 0.5];
     const isNightChase = this.level.id === 6;
 
     ctx.save();
@@ -4537,6 +4565,46 @@ class RacingScene {
         ctx.moveTo(-obs.w * 0.5 + 8, 0);
         ctx.lineTo(obs.w * 0.5 - 8, 0);
         ctx.stroke();
+      } else if (obs.kind === "movingBarrier") {
+        // Motorized Moving Barrier with caution stripes & warning lights
+        ctx.fillStyle = obs.body;
+        ctx.strokeStyle = obs.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-obs.w * 0.5, -obs.h * 0.5, obs.w, obs.h, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = obs.accent;
+        for (let sx = -20; sx <= 14; sx += 12) {
+          ctx.fillRect(sx, -obs.h * 0.32, 6, obs.h * 0.64);
+        }
+        const blink = 0.5 + 0.5 * Math.sin(time * 10 + obs.phase);
+        ctx.fillStyle = `rgba(212, 168, 83, ${(0.45 + 0.55 * blink).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(-obs.w * 0.42, 0, 3.5, 0, Math.PI * 2);
+        ctx.arc(obs.w * 0.42, 0, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (obs.kind === "roadblock") {
+        // Construction Roadblock with Traffic Cones
+        ctx.fillStyle = obs.body;
+        ctx.strokeStyle = obs.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-obs.w * 0.5, -obs.h * 0.4, obs.w, obs.h * 0.8, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#e2e8f0";
+        for (let sx = -32; sx <= 26; sx += 16) {
+          ctx.fillRect(sx, -obs.h * 0.28, 8, obs.h * 0.56);
+        }
+        for (const cx of [-obs.w * 0.44, 0, obs.w * 0.44]) {
+          ctx.fillStyle = "#d95b26";
+          ctx.beginPath();
+          ctx.arc(cx, 0, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else {
         // Enemy Traffic Vehicle (Sedan, Muscle, Truck, Coupe)
         const w = obs.w;
@@ -5275,9 +5343,10 @@ class FuelRushApp {
     const introTitle = document.getElementById("intro-title");
     const introGo = document.getElementById("intro-go");
     if (introEl && introKicker && introTitle && introGo) {
+      const cfg = LEVEL_CONFIGS[level.id];
       introKicker.textContent = `WORLD 0${world.number} // LEVEL ${String(level.id).padStart(2, "0")}`;
       introTitle.textContent = level.name;
-      introGo.textContent = level.id === 20 ? "GRAND FINALE!" : "IGNITE!";
+      introGo.textContent = level.id === 20 ? "GRAND FINALE!" : cfg ? cfg.challenge : "IGNITE!";
       introEl.hidden = false;
       introEl.style.animation = "none";
       void introEl.offsetWidth;
