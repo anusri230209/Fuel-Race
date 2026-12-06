@@ -1811,6 +1811,28 @@ body {
   color: var(--accent-emerald);
 }
 
+.credits-card {
+  border-color: var(--accent-amber);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 36px rgba(255, 184, 0, 0.22);
+}
+
+.credits-body {
+  text-align: center;
+  gap: 0.65rem;
+}
+
+.credits-line {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.credits-line strong {
+  color: var(--accent-amber);
+  font-family: var(--font-display);
+  letter-spacing: 0.1em;
+}
+
 /* ==========================================================================
    Phase 24: Smooth Screen Transitions & Level Intro Animation
    ========================================================================== */

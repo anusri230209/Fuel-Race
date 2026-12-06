@@ -3833,24 +3833,6 @@ class RacingScene {
   #drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled) {
     const isCountryside = this.level.id === 1;
     const isDesert = this.level.id === 5;
-    const extreme = EXTREME_LEVEL_THEMES[this.level.id];
-    if (extreme) {
-      ctx.fillStyle = extreme.bg;
-      ctx.fillRect(0, 0, width, height);
-      const bandH = 140;
-      const offsetY = this.camera.y % (bandH * 2);
-      ctx.fillStyle = extreme.band;
-      for (let y = offsetY - bandH * 2; y < height + bandH; y += bandH * 2) {
-        ctx.fillRect(0, y, width, bandH);
-      }
-      if (this.level.id === 13) {
-        // Coastal Escape: sandy cliff on right side
-        ctx.fillStyle = "#c2925a";
-        ctx.fillRect(roadCenterX + roadHalfW, 0, width - (roadCenterX + roadHalfW), height);
-      }
-      return;
-    }
-
     const { theme, accent } = this.world;
 
     for (const item of this.scenery) {
@@ -4688,6 +4670,7 @@ class FuelRushApp {
     this.settingsModal = document.getElementById("modal-settings");
     this.exitModal = document.getElementById("modal-exit");
     this.victoryModal = document.getElementById("modal-victory");
+    this.creditsModal = document.getElementById("modal-credits");
     this.toastEl = document.getElementById("arcade-toast");
     this.tutorialTimer = null;
 
@@ -5009,6 +4992,12 @@ class FuelRushApp {
       this.#closeModals();
       this.racingScene.clearInput();
       this.#setScreen("levels");
+    });
+
+    document.getElementById("btn-victory-credits")?.addEventListener("click", () => {
+      this.sound.playClick();
+      this.#closeModals();
+      if (this.creditsModal) this.creditsModal.hidden = false;
     });
 
     document.getElementById("btn-victory-next")?.addEventListener("click", () => {
@@ -5345,6 +5334,7 @@ class FuelRushApp {
     if (this.settingsModal) this.settingsModal.hidden = true;
     if (this.exitModal) this.exitModal.hidden = true;
     if (this.victoryModal) this.victoryModal.hidden = true;
+    if (this.creditsModal) this.creditsModal.hidden = true;
   }
 
   #showToast(message) {
