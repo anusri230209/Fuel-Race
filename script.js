@@ -1942,9 +1942,6 @@ class RacingScene {
     this.player.lives = 3;
     this.player.invulnTimer = 0;
     this.raceTime = 0;
-    this.timeRemaining = 32;
-    this.gameOver = false;
-    this.onGameOver = null;
 
     this.camera.x = 0;
     this.camera.y = 0;
@@ -2458,36 +2455,46 @@ class RacingScene {
     if (this.nitroTrails.length > 80) this.nitroTrails.splice(0, this.nitroTrails.length - 80);
     if (this.pickupBursts.length > 90) this.pickupBursts.splice(0, this.pickupBursts.length - 90);
 
-    // 9. Check Finish Line Crossing
+    // 9. Check Finish Line Crossing (Short Victory Celebration before modal)
+    if (this.finished && this.player.speed > 0) {
+      this.player.speed = Math.max(0, this.player.speed - 420 * dt);
+    }
     if (!this.finished && !this.gameOver && this.player.distancePx >= this.targetDistancePx) {
       this.finished = true;
       this.player.nitroActive = false;
+      this.clearInput();
       this.sound.playVictory();
-      if (this.level.id === 20) {
-        // Grand Finale celebration firework burst & shockwave rings!
-        for (let r = 0; r < 3; r++) {
-          this.pickupRings.push({
-            x: this.player.x,
-            y: -10,
-            radius: 18 + r * 24,
-            color: r === 0 ? "#d4a853" : r === 1 ? "#5ca8e6" : "#ffffff",
-            life: 1.5,
-          });
-        }
-        for (let i = 0; i < 60; i++) {
-          const ang = (Math.PI * 2 * i) / 60;
-          const spd = 110 + Math.random() * 260;
-          this.pickupBursts.push({
-            x: this.player.x,
-            y: -20,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            color: i % 3 === 0 ? "#d4a853" : i % 2 === 0 ? "#5ca8e6" : "#ffffff",
-            size: 3.5 + Math.random() * 3,
-            life: 1.6,
-          });
-        }
+
+      // Celebratory finish particles & shockwave for every level
+      const burstCount = this.level.id === 20 ? 60 : 28;
+      this.pickupRings.push({
+        x: this.player.x,
+        y: -10,
+        radius: 20,
+        color: this.level.id === 20 ? "#d4a853" : "#34c77b",
+        life: 1.4,
+      });
+      for (let i = 0; i < burstCount; i++) {
+        const ang = (Math.PI * 2 * i) / burstCount;
+        const spd = 110 + Math.random() * 240;
+        this.pickupBursts.push({
+          x: this.player.x,
+          y: -20,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          color: i % 3 === 0 ? "#d4a853" : i % 2 === 0 ? "#5ca8e6" : "#34c77b",
+          size: 3 + Math.random() * 3,
+          life: 1.4,
+        });
       }
+      this.floatingPopups.push({
+        x: this.player.x,
+        y: -58,
+        text: this.level.id === 20 ? "FINAL VICTORY!" : "LEVEL COMPLETE!",
+        color: "#34c77b",
+        life: 1.4,
+      });
+
       if (typeof this.onFinish === "function") {
         this.onFinish({
           time: this.raceTime,
@@ -5273,12 +5280,6 @@ class FuelRushApp {
       this.#setScreen("levels");
     });
 
-    document.getElementById("btn-victory-credits")?.addEventListener("click", () => {
-      this.sound.playClick();
-      this.#closeModals();
-      if (this.creditsModal) this.creditsModal.hidden = false;
-    });
-
     document.getElementById("btn-victory-next")?.addEventListener("click", () => {
       this.sound.playIgnition();
       this.#closeModals();
@@ -5451,6 +5452,7 @@ class FuelRushApp {
   }
 
   #handleLevelComplete({ time, score, level }) {
+    // Automatically save completed level progress without skipping levels
     if (level.id >= this.state.highestUnlockedLevel && level.id < 20) {
       this.#unlockNextLevel();
     }
@@ -5466,20 +5468,31 @@ class FuelRushApp {
     const scoreEl = document.getElementById("victory-score");
     const prevBtn = document.getElementById("btn-victory-prev");
     const nextBtn = document.getElementById("btn-victory-next");
-    if (kickerEl) kickerEl.textContent = `LEVEL ${String(level.id).padStart(2, "0")} • ${level.name} COMPLETE`;
+    if (kickerEl) {
+      kickerEl.textContent =
+        level.id === 20
+          ? "FINAL VICTORY • ALL 20 LEVELS COMPLETE"
+          : `LEVEL ${String(level.id).padStart(2, "0")} • ${level.name} COMPLETE`;
+    }
     if (titleEl) titleEl.textContent = level.id === 20 ? "ULTIMATE FUEL RUSH CHAMPION!" : "FINISH LINE CROSSED!";
     if (msgEl) {
       msgEl.textContent =
         level.id === 20
           ? "You conquered all 20 circuits across all 4 worlds of FUEL RUSH!"
-          : "Next circuit unlocked! Ready for the next challenge?";
+          : "Progress saved! Press NEXT LEVEL when you're ready to race.";
     }
     if (timeEl) timeEl.textContent = `${mins}:${secs}.${tenths}`;
     if (scoreEl) scoreEl.textContent = String(score);
     if (prevBtn) prevBtn.hidden = level.id <= 1;
     if (nextBtn) nextBtn.hidden = level.id >= 20;
 
-    if (this.victoryModal) this.victoryModal.hidden = false;
+    // Show short on-track victory animation before displaying the Victory modal
+    clearTimeout(this.victoryTimer);
+    this.victoryTimer = setTimeout(() => {
+      if (this.state.screen === "race" && this.victoryModal) {
+        this.victoryModal.hidden = false;
+      }
+    }, 850);
   }
 
   #handleGameOver({ level, score, distancePx }) {
