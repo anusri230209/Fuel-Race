@@ -2148,8 +2148,8 @@ body {
 }
 
 .touch-arrow-btn {
-  width: clamp(58px, 14vw, 72px);
-  height: clamp(58px, 14vw, 72px);
+  width: clamp(54px, 13vw, 66px);
+  height: clamp(54px, 13vw, 66px);
   display: grid;
   place-items: center;
   background: rgba(15, 20, 30, 0.9);
@@ -2204,6 +2204,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+  pointer-events: auto;
+  touch-action: none;
 }
 
 .pedal-drive-col {
@@ -2213,9 +2215,10 @@ body {
   align-items: stretch;
 }
 
-.pedal-arrows-row {
-  display: flex;
-  gap: 0.55rem;
+.dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 0.48rem;
 }
 
 .touch-reverse-btn {
