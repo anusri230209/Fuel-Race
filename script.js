@@ -1623,26 +1623,26 @@ const TRAFFIC_ARCHETYPES = Object.freeze([
 ]);
 
 const LEVEL_CONFIGS = Object.freeze({
-  1:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.65, 0, 0.65],                pool: [0, 2],                 maxActive: 3, spawnMin: 1.7,  spawnRand: 0.6,  speedMult: 0.85, fuelPattern: "center",      timeLimit: 32, challenge: "GENTLE COUNTRYSIDE" },
-  2:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 1, 2, 3],           maxActive: 5, spawnMin: 0.85, spawnRand: 0.45, speedMult: 1.0,  fuelPattern: "alternating", timeLimit: 36, challenge: "MULTI-LANE RUSH" },
-  3:  { widthFrac: 0.33, maxHalfW: 238, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 1, 4, 11],          maxActive: 4, spawnMin: 1.05, spawnRand: 0.5,  speedMult: 1.0,  fuelPattern: "edges",       timeLimit: 42, challenge: "SPLIT DECISIONS" },
-  4:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 2, 4, 11],          maxActive: 4, spawnMin: 1.0,  spawnRand: 0.5,  speedMult: 0.95, fuelPattern: "zigzag",      timeLimit: 46, challenge: "WET HYDROPLANE" },
-  5:  { widthFrac: 0.25, maxHalfW: 182, lanes: [-0.58, 0, 0.58],                pool: [1, 5, 10, 10, 11],     maxActive: 5, spawnMin: 0.78, spawnRand: 0.38, speedMult: 1.12, fuelPattern: "slalom",      timeLimit: 50, challenge: "NARROW CANYON • LOW FUEL" },
-  6:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 3, 10],          maxActive: 5, spawnMin: 0.78, spawnRand: 0.4,  speedMult: 1.25, fuelPattern: "leftBias",    timeLimit: 38, challenge: "NIGHT INTERCEPTORS" },
-  7:  { widthFrac: 0.25, maxHalfW: 178, lanes: [-0.58, 0, 0.58],                pool: [0, 2, 5],              maxActive: 3, spawnMin: 1.15, spawnRand: 0.55, speedMult: 0.9,  fuelPattern: "edges",       timeLimit: 45, challenge: "NARROW SWITCHBACKS" },
-  8:  { widthFrac: 0.31, maxHalfW: 222, lanes: [-0.66, 0, 0.66],                pool: [0, 1, 4, 5],           maxActive: 4, spawnMin: 1.0,  spawnRand: 0.5,  speedMult: 1.0,  fuelPattern: "rightBias",   timeLimit: 48, challenge: "FOREST CURVES" },
-  9:  { widthFrac: 0.31, maxHalfW: 225, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 1, 6, 6, 10],       maxActive: 5, spawnMin: 0.9,  spawnRand: 0.45, speedMult: 1.05, fuelPattern: "zigzag",      timeLimit: 52, challenge: "MOVING BRIDGE DECKS" },
-  10: { widthFrac: 0.30, maxHalfW: 218, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 2, 3, 7, 10, 11],   maxActive: 6, spawnMin: 0.62, spawnRand: 0.34, speedMult: 1.15, fuelPattern: "edges",       timeLimit: 56, challenge: "HEAVY TRAFFIC • ICE DRIFT" },
-  11: { widthFrac: 0.32, maxHalfW: 230, lanes: [-0.70, -0.24, 0.24, 0.70],    pool: [1, 3, 5, 5, 10],       maxActive: 5, spawnMin: 0.85, spawnRand: 0.45, speedMult: 1.1,  fuelPattern: "slalom",      timeLimit: 44, challenge: "VOLCANIC BOULDERS" },
-  12: { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.74, -0.25, 0.25, 0.74],    pool: [1, 3, 3, 9, 10],       maxActive: 5, spawnMin: 0.75, spawnRand: 0.4,  speedMult: 1.3,  fuelPattern: "inner",       timeLimit: 44, challenge: "HYPER SPEEDWAY" },
-  13: { widthFrac: 0.24, maxHalfW: 174, lanes: [-0.55, 0, 0.55],                pool: [0, 1, 5, 11],          maxActive: 3, spawnMin: 1.05, spawnRand: 0.5,  speedMult: 1.02, fuelPattern: "edges",       timeLimit: 52, challenge: "NARROW COASTAL CLIFF" },
-  14: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [2, 4, 8, 8, 11],       maxActive: 5, spawnMin: 0.84, spawnRand: 0.44, speedMult: 0.95, fuelPattern: "alternating", timeLimit: 55, challenge: "FACTORY MACHINERY" },
-  15: { widthFrac: 0.29, maxHalfW: 214, lanes: [-0.68, -0.22, 0.22, 0.68],    pool: [1, 3, 8, 8, 9, 10, 11],maxActive: 6, spawnMin: 0.60, spawnRand: 0.32, speedMult: 1.24, fuelPattern: "slalom",      timeLimit: 60, challenge: "MACHINERY • STORM HAZARDS" },
-  16: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 9, 9, 10],       maxActive: 5, spawnMin: 0.78, spawnRand: 0.4,  speedMult: 1.18, fuelPattern: "slalom",      timeLimit: 48, challenge: "CYBER LASER GATES" },
-  17: { widthFrac: 0.24, maxHalfW: 176, lanes: [-0.56, 0, 0.56],                pool: [0, 3, 9, 10],          maxActive: 4, spawnMin: 0.92, spawnRand: 0.45, speedMult: 1.12, fuelPattern: "center",      timeLimit: 52, challenge: "NARROW SKYWAY" },
-  18: { widthFrac: 0.28, maxHalfW: 205, lanes: [-0.64, 0, 0.64],                pool: [1, 5, 6, 8, 11],       maxActive: 5, spawnMin: 0.82, spawnRand: 0.42, speedMult: 1.08, fuelPattern: "leftBias",    timeLimit: 56, challenge: "CRUMBLING PATHS" },
-  19: { widthFrac: 0.31, maxHalfW: 224, lanes: [-0.70, -0.23, 0.23, 0.70],    pool: [3, 8, 9, 10, 11],      maxActive: 5, spawnMin: 0.74, spawnRand: 0.38, speedMult: 1.22, fuelPattern: "rightBias",   timeLimit: 60, challenge: "MULTI-HAZARD RUN" },
-  20: { widthFrac: 0.31, maxHalfW: 226, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 8, 9, 10, 11],   maxActive: 6, spawnMin: 0.56, spawnRand: 0.30, speedMult: 1.32, fuelPattern: "slalom",      timeLimit: 68, challenge: "ULTIMATE GAUNTLET • LOW FUEL" },
+  1:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.65, 0, 0.65],                pool: [0, 2],                 maxActive: 3, spawnMin: 1.7,  spawnRand: 0.6,  speedMult: 0.85, fuelPattern: "center",      timeLimit: 60,  challenge: "GENTLE COUNTRYSIDE" },
+  2:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 1, 2, 3],           maxActive: 5, spawnMin: 0.85, spawnRand: 0.45, speedMult: 1.0,  fuelPattern: "alternating", timeLimit: 75,  challenge: "MULTI-LANE RUSH" },
+  3:  { widthFrac: 0.33, maxHalfW: 238, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 1, 4, 11],          maxActive: 4, spawnMin: 1.05, spawnRand: 0.5,  speedMult: 1.0,  fuelPattern: "edges",       timeLimit: 90,  challenge: "SPLIT DECISIONS" },
+  4:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 2, 4, 11],          maxActive: 4, spawnMin: 1.0,  spawnRand: 0.5,  speedMult: 0.95, fuelPattern: "zigzag",      timeLimit: 100, challenge: "WET HYDROPLANE" },
+  5:  { widthFrac: 0.25, maxHalfW: 182, lanes: [-0.58, 0, 0.58],                pool: [1, 5, 10, 10, 11],     maxActive: 5, spawnMin: 0.78, spawnRand: 0.38, speedMult: 1.12, fuelPattern: "slalom",      timeLimit: 120, challenge: "NARROW CANYON • LOW FUEL" },
+  6:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 3, 10],          maxActive: 5, spawnMin: 0.78, spawnRand: 0.4,  speedMult: 1.25, fuelPattern: "leftBias",    timeLimit: 135, challenge: "NIGHT INTERCEPTORS" },
+  7:  { widthFrac: 0.25, maxHalfW: 178, lanes: [-0.58, 0, 0.58],                pool: [0, 2, 5],              maxActive: 3, spawnMin: 1.15, spawnRand: 0.55, speedMult: 0.9,  fuelPattern: "edges",       timeLimit: 150, challenge: "NARROW SWITCHBACKS" },
+  8:  { widthFrac: 0.31, maxHalfW: 222, lanes: [-0.66, 0, 0.66],                pool: [0, 1, 4, 5],           maxActive: 4, spawnMin: 1.0,  spawnRand: 0.5,  speedMult: 1.0,  fuelPattern: "rightBias",   timeLimit: 155, challenge: "FOREST CURVES" },
+  9:  { widthFrac: 0.31, maxHalfW: 225, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 1, 6, 6, 10],       maxActive: 5, spawnMin: 0.9,  spawnRand: 0.45, speedMult: 1.05, fuelPattern: "zigzag",      timeLimit: 160, challenge: "MOVING BRIDGE DECKS" },
+  10: { widthFrac: 0.30, maxHalfW: 218, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 2, 3, 7, 10, 11],   maxActive: 6, spawnMin: 0.62, spawnRand: 0.34, speedMult: 1.15, fuelPattern: "edges",       timeLimit: 165, challenge: "HEAVY TRAFFIC • ICE DRIFT" },
+  11: { widthFrac: 0.32, maxHalfW: 230, lanes: [-0.70, -0.24, 0.24, 0.70],    pool: [1, 3, 5, 5, 10],       maxActive: 5, spawnMin: 0.85, spawnRand: 0.45, speedMult: 1.1,  fuelPattern: "slalom",      timeLimit: 160, challenge: "VOLCANIC BOULDERS" },
+  12: { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.74, -0.25, 0.25, 0.74],    pool: [1, 3, 3, 9, 10],       maxActive: 5, spawnMin: 0.75, spawnRand: 0.4,  speedMult: 1.3,  fuelPattern: "inner",       timeLimit: 165, challenge: "HYPER SPEEDWAY" },
+  13: { widthFrac: 0.24, maxHalfW: 174, lanes: [-0.55, 0, 0.55],                pool: [0, 1, 5, 11],          maxActive: 3, spawnMin: 1.05, spawnRand: 0.5,  speedMult: 1.02, fuelPattern: "edges",       timeLimit: 170, challenge: "NARROW COASTAL CLIFF" },
+  14: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [2, 4, 8, 8, 11],       maxActive: 5, spawnMin: 0.84, spawnRand: 0.44, speedMult: 0.95, fuelPattern: "alternating", timeLimit: 175, challenge: "FACTORY MACHINERY" },
+  15: { widthFrac: 0.29, maxHalfW: 214, lanes: [-0.68, -0.22, 0.22, 0.68],    pool: [1, 3, 8, 8, 9, 10, 11],maxActive: 6, spawnMin: 0.60, spawnRand: 0.32, speedMult: 1.24, fuelPattern: "slalom",      timeLimit: 185, challenge: "MACHINERY • STORM HAZARDS" },
+  16: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 9, 9, 10],       maxActive: 5, spawnMin: 0.78, spawnRand: 0.4,  speedMult: 1.18, fuelPattern: "slalom",      timeLimit: 180, challenge: "CYBER LASER GATES" },
+  17: { widthFrac: 0.24, maxHalfW: 176, lanes: [-0.56, 0, 0.56],                pool: [0, 3, 9, 10],          maxActive: 4, spawnMin: 0.92, spawnRand: 0.45, speedMult: 1.12, fuelPattern: "center",      timeLimit: 185, challenge: "NARROW SKYWAY" },
+  18: { widthFrac: 0.28, maxHalfW: 205, lanes: [-0.64, 0, 0.64],                pool: [1, 5, 6, 8, 11],       maxActive: 5, spawnMin: 0.82, spawnRand: 0.42, speedMult: 1.08, fuelPattern: "leftBias",    timeLimit: 190, challenge: "CRUMBLING PATHS" },
+  19: { widthFrac: 0.31, maxHalfW: 224, lanes: [-0.70, -0.23, 0.23, 0.70],    pool: [3, 8, 9, 10, 11],      maxActive: 5, spawnMin: 0.74, spawnRand: 0.38, speedMult: 1.22, fuelPattern: "rightBias",   timeLimit: 200, challenge: "MULTI-HAZARD RUN" },
+  20: { widthFrac: 0.31, maxHalfW: 226, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 8, 9, 10, 11],   maxActive: 6, spawnMin: 0.56, spawnRand: 0.30, speedMult: 1.32, fuelPattern: "slalom",      timeLimit: 210, challenge: "ULTIMATE GAUNTLET • LOW FUEL" },
 });
 
 const EXTREME_LEVEL_THEMES = Object.freeze({
@@ -1801,7 +1801,8 @@ class RacingScene {
     };
 
     this.raceTime = 0;
-    this.timeRemaining = 32;
+    this.timeRemaining = 60;
+    this.paused = false;
     this.gameOver = false;
     this.onGameOver = null;
 
@@ -1923,9 +1924,10 @@ class RacingScene {
     this.level = level || WORLD_DATA[0].levels[0];
     this.targetDistancePx = (parseFloat(this.level.distance) || 2.0) * 3200;
     this.finished = false;
+    this.paused = false;
     this.gameOver = false;
     const cfg = LEVEL_CONFIGS[this.level.id] || LEVEL_CONFIGS[1];
-    this.timeRemaining = cfg.timeLimit || 45;
+    this.timeRemaining = cfg.timeLimit || 60;
 
     this.player.x = 0;
     this.player.vx = 0;
@@ -2041,6 +2043,7 @@ class RacingScene {
   }
 
   activateNitro() {
+    if (this.paused || this.gameOver || this.finished) return;
     if (this.player.nitroActive || this.player.nitro < 18) return;
     this.player.nitroActive = true;
     this.sound.playNitro();
@@ -2078,6 +2081,7 @@ class RacingScene {
   }
 
   update(dt, width, height) {
+    if (this.paused || this.gameOver) return;
     const roadHalfW = this.#getRoadHalfWidth(width);
 
     // 0. Nitro Boost & Recharge System
@@ -2355,18 +2359,8 @@ class RacingScene {
       this.player.fuel = Math.max(0, this.player.fuel - drainRate * dt);
 
       if (this.timeRemaining <= 0) {
-        this.gameOver = true;
-        this.player.nitroActive = false;
-        this.clearInput();
-        this.sound.playGameOver();
-        if (typeof this.onGameOver === "function") {
-          this.onGameOver({
-            level: this.level,
-            world: this.world,
-            score: this.player.score,
-            distancePx: this.player.distancePx,
-          });
-        }
+        this.#triggerGameOver("time");
+        return;
       }
     }
     if (this.refuelFlash > 0) this.refuelFlash = Math.max(0, this.refuelFlash - dt);
@@ -2844,15 +2838,7 @@ class RacingScene {
     }
 
     if (this.player.lives === 0) {
-      this.player.lives = 3;
-      this.player.score = Math.max(0, this.player.score - 300);
-      this.floatingPopups.push({
-        x: this.player.x,
-        y: -52,
-        text: "EMERGENCY REPAIR -300",
-        color: "#ff2a55",
-        life: 1.2,
-      });
+      this.#triggerGameOver("lives");
     } else {
       this.floatingPopups.push({
         x: this.player.x,
@@ -2860,6 +2846,26 @@ class RacingScene {
         text: "IMPACT!",
         color: "#ff2a55",
         life: 1,
+      });
+    }
+  }
+
+  #triggerGameOver(reason) {
+    if (this.gameOver || this.finished) return;
+    this.gameOver = true;
+    this.paused = true;
+    this.player.nitroActive = false;
+    this.player.speed = 0;
+    this.player.vx = 0;
+    this.clearInput();
+    this.sound.playGameOver();
+    if (typeof this.onGameOver === "function") {
+      this.onGameOver({
+        reason,
+        level: this.level,
+        world: this.world,
+        score: this.player.score,
+        distancePx: this.player.distancePx,
       });
     }
   }
@@ -4975,6 +4981,10 @@ class FuelRushApp {
     this.fpsFrames = 0;
     this.fpsTimer = 0;
     this.toastTimer = null;
+    this.tutorialTimer = null;
+    this.victoryTimer = null;
+    this.introTimer = null;
+    this.hintTimer = null;
 
     // Smoothly interpolated HUD display values
     this.hudDisplay = {
@@ -5159,6 +5169,7 @@ class FuelRushApp {
       if (!el) return;
       const setOn = (e) => {
         e.preventDefault();
+        if (this.racingScene.gameOver || this.racingScene.paused || this.racingScene.finished) return;
         this.racingScene.input[key] = true;
         el.classList.add("is-pressed");
       };
@@ -5202,6 +5213,7 @@ class FuelRushApp {
           this.#switchCarTo(nextIdx, 1);
         }
       } else if (this.state.screen === "race") {
+        if (this.racingScene.gameOver || this.racingScene.paused || this.racingScene.finished) return;
         const k = e.key.toLowerCase();
         if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
           e.preventDefault();
@@ -5328,6 +5340,10 @@ class FuelRushApp {
       if (this.raceOverlay) this.raceOverlay.hidden = screen !== "race";
       if (screen !== "race") {
         clearTimeout(this.tutorialTimer);
+        clearTimeout(this.victoryTimer);
+        clearTimeout(this.introTimer);
+        clearTimeout(this.hintTimer);
+        this.racingScene.paused = true;
         const intro = document.getElementById("level-intro");
         if (intro) intro.hidden = true;
       }
@@ -5396,9 +5412,10 @@ class FuelRushApp {
     if (carEl) carEl.textContent = car.name;
 
     const hintEl = document.getElementById("race-controls-hint");
+    clearTimeout(this.hintTimer);
     if (hintEl) {
       hintEl.classList.remove("is-faded");
-      setTimeout(() => hintEl.classList.add("is-faded"), 4200);
+      this.hintTimer = setTimeout(() => hintEl.classList.add("is-faded"), 4200);
     }
 
     // Level 1: Beginner Tutorial Instructions
@@ -5445,7 +5462,8 @@ class FuelRushApp {
       introEl.style.animation = "none";
       void introEl.offsetWidth;
       introEl.style.animation = "";
-      setTimeout(() => {
+      clearTimeout(this.introTimer);
+      this.introTimer = setTimeout(() => {
         introEl.hidden = true;
       }, 1850);
     }
@@ -5495,11 +5513,26 @@ class FuelRushApp {
     }, 850);
   }
 
-  #handleGameOver({ level, score, distancePx }) {
+  #handleGameOver({ reason, level, score, distancePx }) {
+    clearTimeout(this.victoryTimer);
+    clearTimeout(this.tutorialTimer);
     const kickerEl = document.getElementById("gameover-kicker");
+    const titleEl = document.getElementById("gameover-title");
+    const msgEl = document.getElementById("gameover-msg");
     const distEl = document.getElementById("gameover-dist");
     const scoreEl = document.getElementById("gameover-score");
-    if (kickerEl) kickerEl.textContent = `LEVEL ${String(level.id).padStart(2, "0")} • TIME EXPIRED`;
+    const isTime = reason === "time";
+    if (kickerEl) {
+      kickerEl.textContent = isTime
+        ? `LEVEL ${String(level.id).padStart(2, "0")} • TIME EXPIRED`
+        : `LEVEL ${String(level.id).padStart(2, "0")} • ALL 3 LIVES LOST`;
+    }
+    if (titleEl) titleEl.textContent = isTime ? "TIME UP" : "GAME OVER";
+    if (msgEl) {
+      msgEl.textContent = isTime
+        ? "Time ran out before crossing the finish line. Retry this level!"
+        : "All 3 lives lost! Retry this level from the beginning.";
+    }
     if (distEl) distEl.textContent = `${(distancePx / 3200).toFixed(2)} KM`;
     if (scoreEl) scoreEl.textContent = String(score);
     if (this.gameOverModal) this.gameOverModal.hidden = false;
@@ -5802,11 +5835,10 @@ class FuelRushApp {
         scoreEl.textContent = String(Math.round(this.hudDisplay.score));
       }
       if (timerEl) {
-        const remSec = Math.max(0, this.racingScene.timeRemaining);
+        const remSec = Math.max(0, Math.ceil(this.racingScene.timeRemaining));
         const mins = String(Math.floor(remSec / 60)).padStart(2, "0");
-        const secs = String(Math.floor(remSec % 60)).padStart(2, "0");
-        const tenths = Math.floor((remSec % 1) * 10);
-        timerEl.textContent = `${mins}:${secs}.${tenths}`;
+        const secs = String(remSec % 60).padStart(2, "0");
+        timerEl.textContent = `${mins}:${secs}`;
       }
       const timerPill = document.getElementById("race-timer-pill");
       if (timerPill) {
