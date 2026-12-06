@@ -1607,17 +1607,17 @@ const LEVEL_CONFIGS = Object.freeze({
   2:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 1, 2, 3],     maxActive: 5, spawnMin: 0.85, spawnRand: 0.45, speedMult: 1.0,  fuelPattern: "alternating", challenge: "MULTI-LANE RUSH" },
   3:  { widthFrac: 0.33, maxHalfW: 238, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 1, 4, 11],    maxActive: 4, spawnMin: 1.05, spawnRand: 0.5,  speedMult: 1.0,  fuelPattern: "edges",       challenge: "SPLIT DECISIONS" },
   4:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 2, 4, 11],    maxActive: 4, spawnMin: 1.0,  spawnRand: 0.5,  speedMult: 0.95, fuelPattern: "zigzag",      challenge: "WET HYDROPLANE" },
-  5:  { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.68, 0, 0.68],                pool: [0, 1, 5, 5],     maxActive: 4, spawnMin: 0.95, spawnRand: 0.5,  speedMult: 1.05, fuelPattern: "slalom",      challenge: "DESERT ROCKFALL" },
+  5:  { widthFrac: 0.25, maxHalfW: 182, lanes: [-0.58, 0, 0.58],                pool: [1, 5, 10, 10, 11],  maxActive: 5, spawnMin: 0.78, spawnRand: 0.38, speedMult: 1.12, fuelPattern: "slalom",      challenge: "NARROW CANYON • LOW FUEL" },
   6:  { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 3, 10],    maxActive: 5, spawnMin: 0.78, spawnRand: 0.4,  speedMult: 1.25, fuelPattern: "leftBias",    challenge: "NIGHT INTERCEPTORS" },
   7:  { widthFrac: 0.25, maxHalfW: 178, lanes: [-0.58, 0, 0.58],                pool: [0, 2, 5],        maxActive: 3, spawnMin: 1.15, spawnRand: 0.55, speedMult: 0.9,  fuelPattern: "edges",       challenge: "NARROW SWITCHBACKS" },
   8:  { widthFrac: 0.31, maxHalfW: 222, lanes: [-0.66, 0, 0.66],                pool: [0, 1, 4, 5],     maxActive: 4, spawnMin: 1.0,  spawnRand: 0.5,  speedMult: 1.0,  fuelPattern: "rightBias",   challenge: "FOREST CURVES" },
   9:  { widthFrac: 0.31, maxHalfW: 225, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 1, 6, 6, 10], maxActive: 5, spawnMin: 0.9,  spawnRand: 0.45, speedMult: 1.05, fuelPattern: "zigzag",      challenge: "MOVING BRIDGE DECKS" },
-  10: { widthFrac: 0.30, maxHalfW: 218, lanes: [-0.66, 0, 0.66],                pool: [0, 2, 7, 7, 11], maxActive: 4, spawnMin: 0.92, spawnRand: 0.48, speedMult: 0.98, fuelPattern: "edges",       challenge: "ICY DRIFT APEX" },
+  10: { widthFrac: 0.30, maxHalfW: 218, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [0, 2, 3, 7, 10, 11], maxActive: 6, spawnMin: 0.62, spawnRand: 0.34, speedMult: 1.15, fuelPattern: "edges",    challenge: "HEAVY TRAFFIC • ICE DRIFT" },
   11: { widthFrac: 0.32, maxHalfW: 230, lanes: [-0.70, -0.24, 0.24, 0.70],    pool: [1, 3, 5, 5, 10], maxActive: 5, spawnMin: 0.85, spawnRand: 0.45, speedMult: 1.1,  fuelPattern: "slalom",      challenge: "VOLCANIC BOULDERS" },
   12: { widthFrac: 0.34, maxHalfW: 245, lanes: [-0.74, -0.25, 0.25, 0.74],    pool: [1, 3, 3, 9, 10], maxActive: 5, spawnMin: 0.75, spawnRand: 0.4,  speedMult: 1.3,  fuelPattern: "inner",       challenge: "HYPER SPEEDWAY" },
   13: { widthFrac: 0.24, maxHalfW: 174, lanes: [-0.55, 0, 0.55],                pool: [0, 1, 5, 11],    maxActive: 3, spawnMin: 1.05, spawnRand: 0.5,  speedMult: 1.02, fuelPattern: "edges",       challenge: "NARROW COASTAL CLIFF" },
   14: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.70, -0.22, 0.22, 0.70],    pool: [2, 4, 8, 8, 11], maxActive: 5, spawnMin: 0.84, spawnRand: 0.44, speedMult: 0.95, fuelPattern: "alternating", challenge: "FACTORY MACHINERY" },
-  15: { widthFrac: 0.33, maxHalfW: 238, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [0, 1, 3, 10, 11],maxActive: 5, spawnMin: 0.8,  spawnRand: 0.42, speedMult: 1.12, fuelPattern: "zigzag",      challenge: "THUNDER BLACKOUT" },
+  15: { widthFrac: 0.29, maxHalfW: 214, lanes: [-0.68, -0.22, 0.22, 0.68],    pool: [1, 3, 8, 8, 9, 10, 11], maxActive: 6, spawnMin: 0.60, spawnRand: 0.32, speedMult: 1.24, fuelPattern: "slalom", challenge: "MACHINERY • STORM HAZARDS" },
   16: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 9, 9, 10], maxActive: 5, spawnMin: 0.78, spawnRand: 0.4,  speedMult: 1.18, fuelPattern: "slalom",      challenge: "CYBER LASER GATES" },
   17: { widthFrac: 0.24, maxHalfW: 176, lanes: [-0.56, 0, 0.56],                pool: [0, 3, 9, 10],    maxActive: 4, spawnMin: 0.92, spawnRand: 0.45, speedMult: 1.12, fuelPattern: "center",      challenge: "NARROW SKYWAY" },
   18: { widthFrac: 0.28, maxHalfW: 205, lanes: [-0.64, 0, 0.64],                pool: [1, 5, 6, 8, 11], maxActive: 5, spawnMin: 0.82, spawnRand: 0.42, speedMult: 1.08, fuelPattern: "leftBias",    challenge: "CRUMBLING PATHS" },
@@ -1679,9 +1679,10 @@ const EXTREME_LEVEL_THEMES = Object.freeze({
     road: "#101829",
     curb: "#66e3ff",
     effects: "thunder",
-    pool: [0, 1, 3, 4],
-    shortcutFuel: 36,
-    shortcutPts: 550,
+    curved: true,
+    pool: [1, 3, 8, 9, 10, 11],
+    shortcutFuel: 38,
+    shortcutPts: 600,
     finishLabel: "STORM CONQUERED",
   },
   16: {
@@ -1906,7 +1907,7 @@ class RacingScene {
     this.player.driftIntensity = 0;
     this.player.speed = 240;
     this.player.distancePx = 0;
-    this.player.fuel = 80;
+    this.player.fuel = this.level.id === 5 ? 60 : 80;
     this.player.nitro = 100;
     this.player.nitroActive = false;
     this.player.nitroIntensity = 0;
@@ -1993,7 +1994,8 @@ class RacingScene {
     const isLevel1 = this.level.id === 1;
     const isLevel2 = this.level.id === 2;
     const isLevel3 = this.level.id === 3;
-    this.sideRoute.width = isLevel1 ? 146 : isLevel3 ? 136 : 132;
+    const isDangerousShortcut = this.level.id === 10 || this.level.id === 15;
+    this.sideRoute.width = isLevel1 ? 146 : isDangerousShortcut ? 112 : isLevel3 ? 136 : 132;
     this.sideRoute.straightLen = isLevel1 ? 1450 : isLevel3 ? 1750 : 1850;
     this.sideRoute.startDist = isLevel1 ? 1400 : isLevel2 ? 1250 : isLevel3 ? 950 : 1800;
     this.sideRoute.nextRouteDist = this.sideRoute.startDist;
@@ -2319,7 +2321,8 @@ class RacingScene {
     // 7. Fuel Consumption & Spawning / Magnetic Pickup (paused once finished)
     if (!this.finished) {
       this.raceTime += dt;
-      const drainRate = 2.0 + (this.player.speed / 720) * 2.2;
+      const drainMult = this.level.id === 5 ? 1.28 : 1;
+      const drainRate = (2.0 + (this.player.speed / 720) * 2.2) * drainMult;
       this.player.fuel = Math.max(0, this.player.fuel - drainRate * dt);
     }
     if (this.refuelFlash > 0) this.refuelFlash = Math.max(0, this.refuelFlash - dt);
@@ -2327,7 +2330,14 @@ class RacingScene {
     this.fuelSpawnTimer -= dt;
     if (this.fuelSpawnTimer <= 0) {
       this.#spawnFuelCanister(roadHalfW, height);
-      this.fuelSpawnTimer = this.level.id === 2 ? 1.35 + Math.random() * 0.75 : 0.95 + Math.random() * 0.75;
+      this.fuelSpawnTimer =
+        this.level.id === 5
+          ? 1.55 + Math.random() * 0.75
+          : this.level.id === 15
+            ? 1.45 + Math.random() * 0.75
+            : this.level.id === 2
+              ? 1.35 + Math.random() * 0.75
+              : 0.95 + Math.random() * 0.75;
     }
 
     const magnetRadius = 148;
@@ -2970,21 +2980,27 @@ class RacingScene {
         });
       }
 
-      // Level 3: Add dangerous shortcut barriers for true risk-vs-reward
-      if (isLevel3) {
-        const barrierArch = TRAFFIC_ARCHETYPES[4];
+      // Level 3, Level 10 & Level 15: Add dangerous shortcut hazards for true risk-vs-reward
+      if (isLevel3 || this.level.id === 10 || this.level.id === 15) {
+        const hazardArch =
+          this.level.id === 10
+            ? TRAFFIC_ARCHETYPES[7]
+            : this.level.id === 15
+              ? TRAFFIC_ARCHETYPES[9]
+              : TRAFFIC_ARCHETYPES[4];
         for (let b = 0; b < 2; b++) {
           const bDist = sr.startDist + sr.forkLen + 450 + b * 720;
           const offset = b % 2 === 0 ? 0.34 : 0.64;
           this.traffic.push({
             x: sr.side * (roadHalfW + sr.width * offset),
+            baseX: sr.side * (roadHalfW + sr.width * offset),
             y: -(bDist - d),
-            w: barrierArch.w,
-            h: barrierArch.h,
-            kind: barrierArch.kind,
-            speed: barrierArch.speed,
-            body: barrierArch.body,
-            accent: barrierArch.accent,
+            w: hazardArch.w,
+            h: hazardArch.h,
+            kind: hazardArch.kind,
+            speed: hazardArch.speed,
+            body: hazardArch.body,
+            accent: hazardArch.accent,
             phase: b * 1.4,
           });
         }
