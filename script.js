@@ -129,7 +129,7 @@ const WORLD_DATA = Object.freeze([
       { id: 1, name: "FIRST DRIVE", difficulty: "ROOKIE", distance: "1.6 KM" },
       { id: 2, name: "TRAFFIC RUSH", difficulty: "PRO", distance: "2.4 KM" },
       { id: 3, name: "SPLIT ROADS", difficulty: "PRO", distance: "3.2 KM" },
-      { id: 4, name: "LASER TUNNEL", difficulty: "PRO", distance: "3.6 KM" },
+      { id: 4, name: "RAIN STORM", difficulty: "ELITE", distance: "3.6 KM" },
       { id: 5, name: "METRO KINGPIN", difficulty: "BOSS", distance: "4.2 KM" },
     ],
   },
@@ -391,6 +391,40 @@ class SoundEngine {
       osc.start(start);
       osc.stop(start + 0.25);
     });
+  }
+
+  playThunder() {
+    const ctx = this.#ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(72, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + 0.65);
+    gain.gain.setValueAtTime(0.085, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.72);
+  }
+
+  playSplash() {
+    const ctx = this.#ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(280, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
   }
 }
 
@@ -1578,6 +1612,14 @@ class RacingScene {
     this.nitroTrails = [];
     this.fuelCans = [];
     this.traffic = [];
+    this.puddles = [];
+    this.waterSplashes = [];
+    this.raindrops = Array.from({ length: 85 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      len: 16 + Math.random() * 20,
+      speed: 1.1 + Math.random() * 0.65,
+    }));
     this.pickupBursts = [];
     this.pickupRings = [];
     this.floatingPopups = [];
@@ -1585,6 +1627,9 @@ class RacingScene {
     this.bumpCooldown = 0;
     this.fuelSpawnTimer = 0;
     this.trafficSpawnTimer = 0.8;
+    this.puddleSpawnTimer = 1.4;
+    this.lightningAlpha = 0;
+    this.lightningTimer = 4.2;
     this.refuelFlash = 0;
     this.targetDistancePx = 5120;
     this.finished = false;
@@ -1642,12 +1687,17 @@ class RacingScene {
     this.nitroTrails = [];
     this.fuelCans = [];
     this.traffic = [];
+    this.puddles = [];
+    this.waterSplashes = [];
     this.pickupBursts = [];
     this.pickupRings = [];
     this.floatingPopups = [];
     this.bumpCooldown = 0;
     this.fuelSpawnTimer = 0.4;
     this.trafficSpawnTimer = 0.9;
+    this.puddleSpawnTimer = 1.3;
+    this.lightningAlpha = 0;
+    this.lightningTimer = 3.5;
     this.refuelFlash = 0;
     this.sideRoute.active = false;
     this.sideRoute.entered = false;
@@ -1759,13 +1809,14 @@ class RacingScene {
     const targetDrift = isDrifting ? 1 : 0;
     this.player.driftIntensity += (targetDrift - this.player.driftIntensity) * (1 - Math.exp(-9 * dt));
 
+    const isRain = this.level.id === 4;
     const driftBoostSteer = 1 + this.player.driftIntensity * 0.35;
     if (steerDir !== 0) {
-      this.player.vx += steerDir * steerAccel * driftBoostSteer * dt;
+      this.player.vx += steerDir * steerAccel * driftBoostSteer * (isRain ? 0.86 : 1) * dt;
       const cap = maxSteerSpeed * (1 + this.player.driftIntensity * 0.25);
       this.player.vx = Math.max(-cap, Math.min(cap, this.player.vx));
     } else {
-      const gripDamp = this.player.driftIntensity > 0.2 ? 0.015 : 0.0014;
+      const gripDamp = isRain ? 0.048 : this.player.driftIntensity > 0.2 ? 0.015 : 0.0014;
       this.player.vx *= Math.pow(gripDamp, dt);
       if (Math.abs(this.player.vx) < 2) this.player.vx = 0;
     }
@@ -2053,6 +2104,85 @@ class RacingScene {
 
       if (obs.y > height * 0.55 || obs.y < -height * 1.6) {
         this.traffic.splice(i, 1);
+      }
+    }
+
+    // 10. Level 4: Rain Storm, Water Puddles, Splashes & Lightning
+    if (this.level.id === 4) {
+      for (const r of this.raindrops) {
+        r.y += r.speed * dt;
+        r.x -= 0.14 * dt;
+        if (r.y > 1) {
+          r.y = -0.05;
+          r.x = Math.random();
+        }
+        if (r.x < 0) r.x += 1;
+      }
+
+      if (Math.random() < dt * 28) {
+        for (const side of [-1, 1]) {
+          this.waterSplashes.push({
+            x: this.player.x + side * 17,
+            y: 34,
+            vx: side * (16 + Math.random() * 26),
+            vy: 120 + this.player.speed * 0.25,
+            life: 1,
+            size: 2.2 + Math.random() * 2.5,
+          });
+        }
+      }
+
+      this.puddleSpawnTimer -= dt;
+      if (this.puddleSpawnTimer <= 0) {
+        const lanes = [-roadHalfW * 0.65, -roadHalfW * 0.22, roadHalfW * 0.22, roadHalfW * 0.65];
+        this.puddles.push({
+          x: lanes[Math.floor(Math.random() * lanes.length)],
+          y: -height * 0.85,
+          rx: 30 + Math.random() * 14,
+          ry: 16 + Math.random() * 8,
+          hit: false,
+        });
+        this.puddleSpawnTimer = 1.15 + Math.random() * 0.9;
+      }
+
+      for (let i = this.puddles.length - 1; i >= 0; i--) {
+        const pd = this.puddles[i];
+        pd.y += this.player.speed * dt;
+        if (!pd.hit && Math.abs(this.player.x - pd.x) < pd.rx + 14 && Math.abs(pd.y) < pd.ry + 22) {
+          pd.hit = true;
+          this.sound.playSplash();
+          this.player.vx += (Math.random() > 0.5 ? 1 : -1) * 95;
+          for (let s = 0; s < 14; s++) {
+            const ang = Math.random() * Math.PI * 2;
+            this.waterSplashes.push({
+              x: this.player.x,
+              y: 12,
+              vx: Math.cos(ang) * (65 + Math.random() * 95),
+              vy: Math.sin(ang) * 70 + 90,
+              life: 1,
+              size: 3 + Math.random() * 3,
+            });
+          }
+        }
+        if (pd.y > height * 0.45) this.puddles.splice(i, 1);
+      }
+
+      for (let i = this.waterSplashes.length - 1; i >= 0; i--) {
+        const ws = this.waterSplashes[i];
+        ws.x += ws.vx * dt;
+        ws.y += ws.vy * dt;
+        ws.life -= dt * 2.6;
+        if (ws.life <= 0) this.waterSplashes.splice(i, 1);
+      }
+
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningAlpha = 0.72;
+        this.lightningTimer = 4.8 + Math.random() * 4.2;
+        this.sound.playThunder();
+      }
+      if (this.lightningAlpha > 0) {
+        this.lightningAlpha = Math.max(0, this.lightningAlpha - dt * 2.4);
       }
     }
   }
@@ -2407,9 +2537,12 @@ class RacingScene {
       this.#drawCityTrafficLights(ctx, height, roadCenterX, roadHalfW, time, glowEnabled);
     }
 
-    // 4. Fuel Canisters, Traffic, Exhaust, Drift Marks & Pickup Bursts
+    // 4. Fuel Canisters, Puddles, Traffic, Exhaust & Pickup Bursts
     ctx.save();
     ctx.translate(roadCenterX, carScreenY);
+    if (this.level.id === 4) {
+      this.#drawPuddles(ctx, time);
+    }
     this.#drawParticles(ctx, glowEnabled);
     this.#drawFuelCanisters(ctx, time, glowEnabled);
     this.#drawTraffic(ctx, time, glowEnabled);
@@ -2431,6 +2564,27 @@ class RacingScene {
         ctx.moveTo(width * 0.5 + w.x, w.y);
         ctx.lineTo(width * 0.5 + w.x, w.y + w.len * (1 + this.player.nitroIntensity * 0.85));
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 7. Level 4: Animated Rainfall & Lightning Flash
+    if (this.level.id === 4) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(170, 225, 255, 0.48)";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (const r of this.raindrops) {
+        const rx = r.x * width;
+        const ry = r.y * height;
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 4, ry + r.len);
+      }
+      ctx.stroke();
+
+      if (this.lightningAlpha > 0.01) {
+        ctx.fillStyle = `rgba(210, 240, 255, ${this.lightningAlpha.toFixed(2)})`;
+        ctx.fillRect(0, 0, width, height);
       }
       ctx.restore();
     }
@@ -3026,6 +3180,29 @@ class RacingScene {
       ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    for (const ws of this.waterSplashes) {
+      ctx.globalAlpha = Math.max(0, ws.life * 0.75);
+      ctx.fillStyle = "#b8ecff";
+      ctx.beginPath();
+      ctx.arc(ws.x, ws.y, ws.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  #drawPuddles(ctx, time) {
+    ctx.save();
+    for (const pd of this.puddles) {
+      const shimmer = 0.25 + 0.15 * Math.sin(time * 4 + pd.x);
+      ctx.fillStyle = `rgba(90, 185, 255, ${shimmer.toFixed(2)})`;
+      ctx.strokeStyle = "rgba(180, 235, 255, 0.45)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(pd.x, pd.y, pd.rx, pd.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -3038,6 +3215,17 @@ class RacingScene {
 
       ctx.save();
       ctx.translate(can.x, can.y + bobY);
+
+      // Level 4: Wet-asphalt mirror reflection under fuel canister
+      if (this.level.id === 4) {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = primary;
+        ctx.beginPath();
+        ctx.ellipse(0, 24 - bobY, 13, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Pulsing neon ground halo
       const haloR = can.magnetized ? 26 : 21 + Math.sin(can.phase) * 3;
