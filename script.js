@@ -318,6 +318,23 @@ class SoundEngine {
     osc.stop(now + 0.15);
   }
 
+  playCrash() {
+    const ctx = this.#ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.24);
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.28);
+  }
+
   playFuelPickup(isBonus = false) {
     const ctx = this.#ensureContext();
     if (!ctx) return;
@@ -1461,10 +1478,18 @@ class WorldBackgroundRenderer {
   }
 }
 
+const TRAFFIC_ARCHETYPES = Object.freeze([
+  { kind: "sedan", w: 40, h: 76, speed: 195, body: "#2c4875", accent: "#7cc6ff" },
+  { kind: "muscle", w: 42, h: 80, speed: 245, body: "#8c3b19", accent: "#ffb800" },
+  { kind: "truck", w: 48, h: 102, speed: 145, body: "#323b4d", accent: "#ff6a00" },
+  { kind: "coupe", w: 38, h: 72, speed: 275, body: "#5b247a", accent: "#e07aff" },
+  { kind: "barrier", w: 48, h: 22, speed: 0, body: "#1f1218", accent: "#ff2a55" },
+]);
+
 /**
- * Phase 5: Core 2D Top-Down Racing Environment.
+ * Phase 5-9: Core 2D Top-Down Racing Environment.
  * Features detailed scrolling road, smooth player car physics, animated roadside scenery,
- * road boundary collision detection with sparks, and smooth camera follow.
+ * fuel collection, and fair dynamic traffic & road obstacles.
  */
 class RacingScene {
   constructor(soundEngine) {
@@ -1484,6 +1509,7 @@ class RacingScene {
       fuel: 80,
       score: 0,
       lives: 3,
+      invulnTimer: 0,
       width: 44,
       height: 82,
     };
@@ -1510,12 +1536,14 @@ class RacingScene {
     this.skidMarks = [];
     this.driftSmoke = [];
     this.fuelCans = [];
+    this.traffic = [];
     this.pickupBursts = [];
     this.pickupRings = [];
     this.floatingPopups = [];
     this.windLines = [];
     this.bumpCooldown = 0;
     this.fuelSpawnTimer = 0;
+    this.trafficSpawnTimer = 0.8;
     this.refuelFlash = 0;
 
     this.#initScenery();
@@ -1537,6 +1565,7 @@ class RacingScene {
     this.player.fuel = 80;
     this.player.score = 0;
     this.player.lives = 3;
+    this.player.invulnTimer = 0;
     this.raceTime = 0;
 
     this.camera.x = 0;
@@ -1548,11 +1577,13 @@ class RacingScene {
     this.skidMarks = [];
     this.driftSmoke = [];
     this.fuelCans = [];
+    this.traffic = [];
     this.pickupBursts = [];
     this.pickupRings = [];
     this.floatingPopups = [];
     this.bumpCooldown = 0;
     this.fuelSpawnTimer = 0.4;
+    this.trafficSpawnTimer = 0.9;
     this.refuelFlash = 0;
     this.clearInput();
     this.#initScenery();
@@ -1817,6 +1848,140 @@ class RacingScene {
       fp.life -= dt * 1.25;
       if (fp.life <= 0) this.floatingPopups.splice(i, 1);
     }
+
+    // 8. Traffic & Obstacles Spawning, Movement & Collision Detection
+    if (this.player.invulnTimer > 0) {
+      this.player.invulnTimer = Math.max(0, this.player.invulnTimer - dt);
+    }
+
+    this.trafficSpawnTimer -= dt;
+    if (this.trafficSpawnTimer <= 0) {
+      this.#spawnTrafficEntity(roadHalfW, height);
+      const levelFactor = Math.max(0.68, 1.18 - (this.level.id - 1) * 0.025);
+      this.trafficSpawnTimer = levelFactor + Math.random() * 0.55;
+    }
+
+    const playerHitW = this.player.width * 0.78;
+    const playerHitH = this.player.height * 0.82;
+
+    for (let i = this.traffic.length - 1; i >= 0; i--) {
+      const obs = this.traffic[i];
+      const relSpeed = this.player.speed - obs.speed;
+      obs.y += relSpeed * dt;
+      obs.phase += dt * 3;
+
+      // Forgiving arcade AABB collision check
+      const dx = Math.abs(this.player.x - obs.x);
+      const dy = Math.abs(0 - obs.y);
+      const hitW = (playerHitW + obs.w * 0.82) * 0.5;
+      const hitH = (playerHitH + obs.h * 0.82) * 0.5;
+
+      if (dx < hitW && dy < hitH) {
+        this.#handleTrafficCollision(obs);
+        if (obs.kind === "barrier") {
+          this.traffic.splice(i, 1);
+          continue;
+        }
+      }
+
+      if (obs.y > height * 0.55 || obs.y < -height * 1.6) {
+        this.traffic.splice(i, 1);
+      }
+    }
+  }
+
+  #spawnTrafficEntity(roadHalfW, height) {
+    // Keep road fair and never overcrowded (max 5 active entities)
+    if (this.traffic.length >= 5) return;
+
+    const lanes = [-roadHalfW * 0.72, -roadHalfW * 0.24, roadHalfW * 0.24, roadHalfW * 0.72];
+    const spawnY = -height * 0.88;
+
+    // Filter lanes that have safe vertical spacing & avoid blocking all 4 lanes
+    const blockedCount = lanes.filter((lx) =>
+      this.traffic.some((t) => Math.abs(t.x - lx) < 28 && Math.abs(t.y - spawnY) < 240)
+    ).length;
+    if (blockedCount >= 3) return;
+
+    const availableLanes = lanes.filter(
+      (lx) => !this.traffic.some((t) => Math.abs(t.x - lx) < 28 && Math.abs(t.y - spawnY) < 220)
+    );
+    if (availableLanes.length === 0) return;
+
+    const laneX = availableLanes[Math.floor(Math.random() * availableLanes.length)];
+    const arch = TRAFFIC_ARCHETYPES[Math.floor(Math.random() * TRAFFIC_ARCHETYPES.length)];
+
+    this.traffic.push({
+      x: laneX,
+      y: spawnY,
+      w: arch.w,
+      h: arch.h,
+      kind: arch.kind,
+      speed: arch.speed,
+      body: arch.body,
+      accent: arch.accent,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  #handleTrafficCollision(obs) {
+    // Push player laterally away from the obstacle
+    const pushDir = this.player.x >= obs.x ? 1 : -1;
+    this.player.vx = pushDir * 240;
+    this.player.speed = Math.max(130, this.player.speed * 0.58);
+    obs.y -= 18;
+
+    if (this.player.invulnTimer > 0) return;
+
+    this.sound.playCrash();
+    this.camera.shake = 14;
+    this.player.invulnTimer = 1.6;
+    this.player.lives = Math.max(0, this.player.lives - 1);
+
+    const impactX = (this.player.x + obs.x) * 0.5;
+    const impactY = obs.y * 0.5;
+
+    // Expanding impact shockwave
+    this.pickupRings.push({
+      x: impactX,
+      y: impactY,
+      radius: 16,
+      color: "#ff2a55",
+      life: 1,
+    });
+
+    // Collision sparks & smoke burst
+    for (let i = 0; i < 20; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 80 + Math.random() * 210;
+      this.sparks.push({
+        x: impactX,
+        y: impactY,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd + 60,
+        life: 1,
+      });
+    }
+
+    if (this.player.lives === 0) {
+      this.player.lives = 3;
+      this.player.score = Math.max(0, this.player.score - 300);
+      this.floatingPopups.push({
+        x: this.player.x,
+        y: -52,
+        text: "EMERGENCY REPAIR -300",
+        color: "#ff2a55",
+        life: 1.2,
+      });
+    } else {
+      this.floatingPopups.push({
+        x: this.player.x,
+        y: -52,
+        text: "IMPACT!",
+        color: "#ff2a55",
+        life: 1,
+      });
+    }
   }
 
   #spawnFuelCanister(roadHalfW, height) {
@@ -1919,14 +2084,15 @@ class RacingScene {
     // 3. Animated Roadside Scenery
     this.#drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled);
 
-    // 4. Fuel Canisters, Exhaust, Drift Marks & Pickup Bursts
+    // 4. Fuel Canisters, Traffic, Exhaust, Drift Marks & Pickup Bursts
     ctx.save();
     ctx.translate(roadCenterX, carScreenY);
     this.#drawParticles(ctx, glowEnabled);
     this.#drawFuelCanisters(ctx, time, glowEnabled);
+    this.#drawTraffic(ctx, time, glowEnabled);
 
     // 5. Player Car (Top-Down)
-    this.#drawTopDownCar(ctx, glowEnabled);
+    this.#drawTopDownCar(ctx, glowEnabled, time);
     this.#drawFloatingPopups(ctx);
     ctx.restore();
 
@@ -2257,7 +2423,99 @@ class RacingScene {
     ctx.restore();
   }
 
-  #drawTopDownCar(ctx, glowEnabled) {
+  #drawTraffic(ctx, time, glowEnabled) {
+    for (const obs of this.traffic) {
+      const sway = obs.kind === "barrier" ? 0 : Math.sin(obs.phase) * 1.2;
+      ctx.save();
+      ctx.translate(obs.x + sway, obs.y);
+
+      if (obs.kind === "barrier") {
+        // Neon roadblock barrier with pulsing warning beacons
+        ctx.fillStyle = "#161925";
+        ctx.strokeStyle = obs.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-obs.w * 0.5, -obs.h * 0.5, obs.w, obs.h, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Hazard stripes
+        ctx.fillStyle = "#ffb800";
+        for (let sx = -16; sx <= 12; sx += 14) {
+          ctx.fillRect(sx, -obs.h * 0.35, 7, obs.h * 0.7);
+        }
+
+        // Pulsing side beacons
+        const pulse = 0.5 + 0.5 * Math.sin(time * 8 + obs.phase);
+        ctx.fillStyle = obs.accent;
+        ctx.globalAlpha = 0.5 + 0.5 * pulse;
+        if (glowEnabled) {
+          ctx.shadowColor = obs.accent;
+          ctx.shadowBlur = 14;
+        }
+        ctx.beginPath();
+        ctx.arc(-obs.w * 0.42, 0, 4, 0, Math.PI * 2);
+        ctx.arc(obs.w * 0.42, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Enemy Traffic Vehicle (Sedan, Muscle, Truck, Coupe)
+        const w = obs.w;
+        const h = obs.h;
+
+        // Shadow
+        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.fillRect(-w * 0.52, -h * 0.46, w * 1.04, h * 0.94);
+
+        // Tires
+        ctx.fillStyle = "#07090f";
+        ctx.fillRect(-w * 0.56, -h * 0.32, 6, 14);
+        ctx.fillRect(w * 0.56 - 6, -h * 0.32, 6, 14);
+        ctx.fillRect(-w * 0.56, h * 0.16, 6, 14);
+        ctx.fillRect(w * 0.56 - 6, h * 0.16, 6, 14);
+
+        // Vehicle Body
+        ctx.fillStyle = obs.body;
+        ctx.strokeStyle = obs.accent;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.48, -h * 0.48, w * 0.96, h * 0.96, obs.kind === "truck" ? 4 : 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Roof / Cargo differentiation
+        if (obs.kind === "truck") {
+          ctx.fillStyle = "#48546e";
+          ctx.fillRect(-w * 0.38, -h * 0.12, w * 0.76, h * 0.52);
+          ctx.fillStyle = "#091326";
+          ctx.fillRect(-w * 0.34, -h * 0.36, w * 0.68, h * 0.16);
+        } else {
+          ctx.fillStyle = "#091326";
+          ctx.fillRect(-w * 0.3, -h * 0.18, w * 0.6, h * 0.36);
+          if (obs.kind === "muscle") {
+            ctx.fillStyle = obs.accent;
+            ctx.fillRect(-3, -h * 0.46, 6, h * 0.9);
+          }
+        }
+
+        // Glowing Red Taillights
+        ctx.fillStyle = "#ff2a55";
+        if (glowEnabled) {
+          ctx.shadowColor = "#ff2a55";
+          ctx.shadowBlur = 10;
+        }
+        ctx.fillRect(-w * 0.38, h * 0.43, w * 0.24, 4);
+        ctx.fillRect(w * 0.14, h * 0.43, w * 0.24, 4);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  #drawTopDownCar(ctx, glowEnabled, time = 0) {
+    // Invulnerability blink after collision
+    if (this.player.invulnTimer > 0 && Math.floor(time * 16) % 2 === 0) {
+      return;
+    }
     const w = this.player.width;
     const h = this.player.height;
     const c = this.car.colors;
