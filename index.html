@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FUEL RACE — Arcade Racing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Orbitron:wght@700;900&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="game-container" aria-label="Fuel Race Arcade Viewport">
+    <!-- Primary 2D Rendering Surface -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Subtle Arcade Cabinet Vignette & Scanline Overlay -->
+    <div class="arcade-vignette" aria-hidden="true"></div>
+
+    <!-- Responsive UI Shell (No Gameplay Active Yet) -->
+    <div id="ui-overlay">
+      <header class="hud-top">
+        <div class="hud-badge">
+          <span class="status-dot"></span>
+          <span>ARCADE SYSTEM // STANDBY</span>
+        </div>
+        <div class="hud-badge hud-badge--right">
+          <span>60 FPS TARGET</span>
+        </div>
+      </header>
+
+      <section class="title-hero" aria-label="Game Title">
+        <p class="title-kicker">HIGH-OCTANE 2D RACING</p>
+        <h1 class="game-title" data-text="FUEL RACE">
+          <span class="title-fuel">FUEL</span>
+          <span class="title-race">RACE</span>
+        </h1>
+        <div class="title-divider" aria-hidden="true"></div>
+        <p class="phase-status">PHASE 1 &bull; ENGINE &amp; VIEWPORT INITIALIZED</p>
+      </section>
+
+      <footer class="hud-bottom">
+        <div class="telemetry-strip">
+          <span class="telemetry-item">CANVAS: <strong id="canvas-resolution">-- &times; --</strong></span>
+          <span class="telemetry-sep" aria-hidden="true">/</span>
+          <span class="telemetry-item">DPR: <strong id="canvas-dpr">1.0</strong></span>
+          <span class="telemetry-sep" aria-hidden="true">/</span>
+          <span class="telemetry-item">BUILD: <strong>v0.1.0-setup</strong></span>
+        </div>
+      </footer>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
