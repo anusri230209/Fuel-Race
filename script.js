@@ -4988,11 +4988,16 @@ class FuelRushApp {
       this.#startRace(this.state.selectedCar, world, level);
     });
 
-    // Racing HUD Exit & Multi-Touch Controls
+    // Racing HUD Exit, Previous Level & Multi-Touch Controls
     document.getElementById("btn-race-exit")?.addEventListener("click", () => {
       this.sound.playClick();
       this.racingScene.clearInput();
       this.#setScreen("levels");
+    });
+
+    document.getElementById("btn-race-prev")?.addEventListener("click", () => {
+      this.sound.playClick();
+      this.#navigateToLevel(this.racingScene.level.id - 1);
     });
 
     const bindTouchControl = (btnId, key) => {
@@ -5108,6 +5113,12 @@ class FuelRushApp {
     });
 
     // Victory Modal Navigation
+    document.getElementById("btn-victory-prev")?.addEventListener("click", () => {
+      this.sound.playClick();
+      this.#closeModals();
+      this.#navigateToLevel(this.racingScene.level.id - 1);
+    });
+
     document.getElementById("btn-victory-levels")?.addEventListener("click", () => {
       this.sound.playClick();
       this.#closeModals();
@@ -5124,13 +5135,7 @@ class FuelRushApp {
     document.getElementById("btn-victory-next")?.addEventListener("click", () => {
       this.sound.playIgnition();
       this.#closeModals();
-      const nextId = Math.min(20, this.racingScene.level.id + 1);
-      const nextLevel = this.#findLevelById(nextId);
-      const nextWorldIdx = Math.max(0, WORLD_DATA.findIndex((w) => w.levels.some((l) => l.id === nextId)));
-      this.state.activeWorldIndex = nextWorldIdx;
-      this.#saveSelectedLevel(nextId);
-      this.#syncLevelUI();
-      this.#startRace(this.state.selectedCar, WORLD_DATA[nextWorldIdx], nextLevel);
+      this.#navigateToLevel(this.racingScene.level.id + 1);
     });
   }
 
@@ -5177,8 +5182,40 @@ class FuelRushApp {
     }
   }
 
+  #navigateToLevel(levelId) {
+    if (levelId < 1 || levelId > 20) return false;
+    if (levelId > this.state.highestUnlockedLevel) {
+      this.#showToast("LEVEL LOCKED — COMPLETE PREVIOUS LEVEL FIRST");
+      return false;
+    }
+
+    const targetLevel = this.#findLevelById(levelId);
+    const targetWorldIdx = Math.max(0, WORLD_DATA.findIndex((w) => w.levels.some((l) => l.id === levelId)));
+    this.state.activeWorldIndex = targetWorldIdx;
+    this.#saveSelectedLevel(levelId);
+    this.#syncLevelUI();
+
+    const curtain = document.getElementById("screen-transition");
+    if (curtain && this.state.screen === "race") {
+      curtain.classList.add("is-active");
+      setTimeout(() => {
+        this.#startRace(this.state.selectedCar, WORLD_DATA[targetWorldIdx], targetLevel);
+        curtain.classList.remove("is-active");
+      }, 160);
+    } else {
+      this.#startRace(this.state.selectedCar, WORLD_DATA[targetWorldIdx], targetLevel);
+    }
+    return true;
+  }
+
   #startRace(car, world, level) {
+    if (!level || level.id > this.state.highestUnlockedLevel) {
+      this.#showToast("LEVEL LOCKED — COMPLETE PREVIOUS LEVEL FIRST");
+      return;
+    }
     this.racingScene.reset(car, world, level);
+    const racePrevBtn = document.getElementById("btn-race-prev");
+    if (racePrevBtn) racePrevBtn.hidden = level.id <= 1;
     this.hudDisplay = {
       speed: this.racingScene.player.speed * 0.42,
       score: 0,
@@ -5265,6 +5302,7 @@ class FuelRushApp {
     const msgEl = document.getElementById("victory-msg");
     const timeEl = document.getElementById("victory-time");
     const scoreEl = document.getElementById("victory-score");
+    const prevBtn = document.getElementById("btn-victory-prev");
     const nextBtn = document.getElementById("btn-victory-next");
     if (kickerEl) kickerEl.textContent = `LEVEL ${String(level.id).padStart(2, "0")} • ${level.name} COMPLETE`;
     if (titleEl) titleEl.textContent = level.id === 20 ? "ULTIMATE FUEL RUSH CHAMPION!" : "FINISH LINE CROSSED!";
@@ -5276,6 +5314,7 @@ class FuelRushApp {
     }
     if (timeEl) timeEl.textContent = `${mins}:${secs}.${tenths}`;
     if (scoreEl) scoreEl.textContent = String(score);
+    if (prevBtn) prevBtn.hidden = level.id <= 1;
     if (nextBtn) nextBtn.hidden = level.id >= 20;
 
     if (this.victoryModal) this.victoryModal.hidden = false;

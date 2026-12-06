@@ -264,7 +264,12 @@
         <div class="race-top-left">
           <button type="button" id="btn-race-exit" class="garage-back-btn">
             <span aria-hidden="true">&lsaquo;</span>
-            <span>EXIT RACE</span>
+            <span>LEVEL SELECT</span>
+          </button>
+
+          <button type="button" id="btn-race-prev" class="garage-back-btn" hidden>
+            <span aria-hidden="true">&laquo;</span>
+            <span>PREV LEVEL</span>
           </button>
 
           <div class="race-lives" id="race-lives" aria-label="Lives remaining">
@@ -467,7 +472,8 @@
           <p class="modal-message" id="victory-msg">Next circuit unlocked! Ready for the next challenge?</p>
         </div>
         <footer class="modal-footer modal-footer--split">
-          <button type="button" id="btn-victory-levels" class="modal-action-btn modal-action-btn--ghost">CIRCUITS</button>
+          <button type="button" id="btn-victory-prev" class="modal-action-btn modal-action-btn--ghost" hidden>PREVIOUS LEVEL</button>
+          <button type="button" id="btn-victory-levels" class="modal-action-btn modal-action-btn--ghost">LEVEL SELECT</button>
           <button type="button" id="btn-victory-credits" class="modal-action-btn modal-action-btn--ghost">CREDITS</button>
           <button type="button" id="btn-victory-next" class="modal-action-btn">NEXT LEVEL</button>
         </footer>
