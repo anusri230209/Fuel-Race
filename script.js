@@ -127,7 +127,7 @@ const WORLD_DATA = Object.freeze([
     glow: "rgba(0, 240, 255, 0.48)",
     levels: [
       { id: 1, name: "FIRST DRIVE", difficulty: "ROOKIE", distance: "1.6 KM" },
-      { id: 2, name: "SKYLINE DRIFT", difficulty: "ROOKIE", distance: "2.4 KM" },
+      { id: 2, name: "TRAFFIC RUSH", difficulty: "PRO", distance: "2.4 KM" },
       { id: 3, name: "HYPER OVERPASS", difficulty: "PRO", distance: "3.2 KM" },
       { id: 4, name: "LASER TUNNEL", difficulty: "PRO", distance: "3.6 KM" },
       { id: 5, name: "METRO KINGPIN", difficulty: "BOSS", distance: "4.2 KM" },
@@ -1652,9 +1652,10 @@ class RacingScene {
     this.sideRoute.entered = false;
     this.sideRoute.cleared = false;
     const isLevel1 = this.level.id === 1;
+    const isLevel2 = this.level.id === 2;
     this.sideRoute.width = isLevel1 ? 146 : 132;
     this.sideRoute.straightLen = isLevel1 ? 1450 : 1850;
-    this.sideRoute.startDist = isLevel1 ? 1400 : 1800;
+    this.sideRoute.startDist = isLevel1 ? 1400 : isLevel2 ? 1250 : 1800;
     this.sideRoute.nextRouteDist = this.sideRoute.startDist;
     this.clearInput();
     this.#initScenery();
@@ -1937,7 +1938,7 @@ class RacingScene {
     this.fuelSpawnTimer -= dt;
     if (this.fuelSpawnTimer <= 0) {
       this.#spawnFuelCanister(roadHalfW, height);
-      this.fuelSpawnTimer = 0.95 + Math.random() * 0.75;
+      this.fuelSpawnTimer = this.level.id === 2 ? 1.35 + Math.random() * 0.75 : 0.95 + Math.random() * 0.75;
     }
 
     const magnetRadius = 148;
@@ -2001,6 +2002,8 @@ class RacingScene {
       this.#spawnTrafficEntity(roadHalfW, height);
       if (this.level.id === 1) {
         this.trafficSpawnTimer = 1.75 + Math.random() * 0.65;
+      } else if (this.level.id === 2) {
+        this.trafficSpawnTimer = 0.85 + Math.random() * 0.45;
       } else {
         const levelFactor = Math.max(0.68, 1.18 - (this.level.id - 1) * 0.025);
         this.trafficSpawnTimer = levelFactor + Math.random() * 0.55;
@@ -2072,7 +2075,11 @@ class RacingScene {
     if (availableLanes.length === 0) return;
 
     const laneX = availableLanes[Math.floor(Math.random() * availableLanes.length)];
-    const pool = isLevel1 ? TRAFFIC_ARCHETYPES.slice(0, 3) : TRAFFIC_ARCHETYPES;
+    const pool = isLevel1
+      ? TRAFFIC_ARCHETYPES.slice(0, 3)
+      : this.level.id === 2
+        ? TRAFFIC_ARCHETYPES.slice(0, 4)
+        : TRAFFIC_ARCHETYPES;
     const arch = pool[Math.floor(Math.random() * pool.length)];
 
     this.traffic.push({
@@ -2115,15 +2122,25 @@ class RacingScene {
     });
 
     // Collision sparks & smoke burst
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 22; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const spd = 80 + Math.random() * 210;
+      const spd = 80 + Math.random() * 220;
       this.sparks.push({
         x: impactX,
         y: impactY,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd + 60,
         life: 1,
+      });
+    }
+    for (let i = 0; i < 6; i++) {
+      this.driftSmoke.push({
+        x: impactX + (Math.random() - 0.5) * 20,
+        y: impactY + (Math.random() - 0.5) * 20,
+        vx: (Math.random() - 0.5) * 50,
+        vy: 50 + Math.random() * 70,
+        life: 1,
+        size: 8 + Math.random() * 8,
       });
     }
 
@@ -2263,10 +2280,12 @@ class RacingScene {
       sr.entered = false;
       sr.cleared = false;
 
-      // Spawn 3 high-reward fuel canisters inside the shortcut lane
+      // Spawn high-reward fuel canisters inside the shortcut lane
+      const count = this.level.id === 2 ? 4 : 3;
+      const stepDist = this.level.id === 2 ? 410 : 520;
       const laneX = sr.side * (roadHalfW + sr.width * 0.48);
-      for (let i = 0; i < 3; i++) {
-        const canDist = sr.startDist + sr.forkLen + 260 + i * 520;
+      for (let i = 0; i < count; i++) {
+        const canDist = sr.startDist + sr.forkLen + 220 + i * stepDist;
         this.fuelCans.push({
           x: laneX,
           y: -(canDist - d),
@@ -2353,8 +2372,11 @@ class RacingScene {
     this.#drawSideRoute(ctx, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
     this.#drawFinishLine(ctx, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
 
-    // 3. Animated Roadside Scenery
+    // 3. Animated Roadside Scenery & Level 2 Animated Traffic Lights
     this.#drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled);
+    if (this.level.id === 2) {
+      this.#drawCityTrafficLights(ctx, height, roadCenterX, roadHalfW, time, glowEnabled);
+    }
 
     // 4. Fuel Canisters, Traffic, Exhaust, Drift Marks & Pickup Bursts
     ctx.save();
@@ -2403,6 +2425,30 @@ class RacingScene {
       ctx.fillStyle = "#3a2e20";
       ctx.fillRect(roadCenterX - roadHalfW - apronW, 0, apronW, height);
       ctx.fillRect(roadCenterX + roadHalfW, 0, apronW, height);
+      return;
+    }
+
+    if (this.level.id === 2) {
+      // Level 2: Busy Animated Cyber-City Blocks & Sidewalks
+      ctx.fillStyle = "#080d1c";
+      ctx.fillRect(0, 0, width, height);
+
+      const blockStep = 140;
+      const offsetY = this.camera.y % blockStep;
+      ctx.strokeStyle = "rgba(0, 240, 255, 0.14)";
+      ctx.lineWidth = 1.5;
+      for (let y = offsetY - blockStep; y < height + blockStep; y += blockStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      // Illuminated urban sidewalks
+      const sideW = 30;
+      ctx.fillStyle = "#162038";
+      ctx.fillRect(roadCenterX - roadHalfW - sideW, 0, sideW, height);
+      ctx.fillRect(roadCenterX + roadHalfW, 0, sideW, height);
       return;
     }
 
@@ -2489,6 +2535,48 @@ class RacingScene {
       const dashW = isCenter ? 5 : 3;
       for (let y = dashOffset - dashStep; y < height + dashStep; y += dashStep) {
         ctx.fillRect(roadCenterX + lx - dashW * 0.5, y, dashW, 42);
+      }
+    }
+    ctx.restore();
+  }
+
+  #drawCityTrafficLights(ctx, height, roadCenterX, roadHalfW, time, glowEnabled) {
+    const spacing = 540;
+    const offsetY = this.camera.y % spacing;
+    const cycle = Math.floor(time * 0.9) % 3; // 0: Green, 1: Amber, 2: Red
+
+    ctx.save();
+    for (let y = offsetY - spacing; y < height + spacing; y += spacing) {
+      for (const side of [-1, 1]) {
+        const lx = roadCenterX + side * (roadHalfW + 18);
+
+        // Traffic light housing
+        ctx.fillStyle = "#0d1220";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(lx - 9, y - 22, 18, 44, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Red, Amber, Green LEDs
+        const lights = [
+          { dy: -12, color: "#ff2a55", active: cycle === 2 },
+          { dy: 0, color: "#ffb800", active: cycle === 1 },
+          { dy: 12, color: "#00e676", active: cycle === 0 },
+        ];
+        for (const l of lights) {
+          ctx.fillStyle = l.active ? l.color : "rgba(255, 255, 255, 0.12)";
+          if (l.active && glowEnabled) {
+            ctx.shadowColor = l.color;
+            ctx.shadowBlur = 14;
+          } else {
+            ctx.shadowBlur = 0;
+          }
+          ctx.beginPath();
+          ctx.arc(lx, y + l.dy, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
     ctx.restore();
@@ -2654,6 +2742,44 @@ class RacingScene {
           ctx.beginPath();
           ctx.arc(5, -5, 3.5, 0, Math.PI * 2);
           ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
+
+      if (this.level.id === 2) {
+        // Level 2: Bustling City Skyscrapers, Windows & Neon Billboards
+        if (item.kind === 0 || item.kind === 1) {
+          ctx.fillStyle = "#0f172e";
+          ctx.fillRect(-24, -24, 48, 48);
+          ctx.strokeStyle = item.kind === 0 ? "#00f0ff" : "#ffb800";
+          ctx.lineWidth = 1.8;
+          if (glowEnabled) {
+            ctx.shadowColor = ctx.strokeStyle;
+            ctx.shadowBlur = 10;
+          }
+          ctx.strokeRect(-24, -24, 48, 48);
+          // Lit office windows
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = item.kind === 0 ? "rgba(0, 240, 255, 0.55)" : "rgba(255, 184, 0, 0.55)";
+          for (let wx = -16; wx <= 8; wx += 12) {
+            for (let wy = -16; wy <= 8; wy += 12) {
+              if ((wx + wy + Math.floor(time * 0.8)) % 3 !== 0) {
+                ctx.fillRect(wx, wy, 7, 7);
+              }
+            }
+          }
+        } else {
+          // Animated Neon City Billboard
+          ctx.fillStyle = "#1a0e2e";
+          ctx.fillRect(-22, -10, 44, 20);
+          ctx.strokeStyle = "#ff2a55";
+          ctx.lineWidth = 2;
+          if (glowEnabled) {
+            ctx.shadowColor = "#ff2a55";
+            ctx.shadowBlur = 14 * pulse;
+          }
+          ctx.strokeRect(-22, -10, 44, 20);
         }
         ctx.restore();
         continue;
