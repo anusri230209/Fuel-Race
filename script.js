@@ -2044,42 +2044,42 @@ class RacingScene {
     const steerAccel = 1650 + (this.car.stats.handling / 100) * 850;
     const maxSteerSpeed = 360 + (this.car.stats.handling / 100) * 120;
 
-    // 1. Forward Speed, Dedicated Braking & Reverse Gear
+    // 1. Separate Accelerator, Brake & Reverse Gear with Natural Coasting
     if (this.player.nitroActive) {
       this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
       this.camera.shake = Math.max(this.camera.shake, 1.8);
     } else if (this.input.down) {
-      // Dedicated Brake: smoothly decelerates to a full stop (0) without reversing
+      // Dedicated Brake: smoothly stops the car at 0 from either forward or reverse
       if (this.player.speed > 0) {
-        this.player.speed = Math.max(0, this.player.speed - 620 * dt);
+        this.player.speed = Math.max(0, this.player.speed - 680 * dt);
       } else if (this.player.speed < 0) {
-        this.player.speed = Math.min(0, this.player.speed + 480 * dt);
+        this.player.speed = Math.min(0, this.player.speed + 560 * dt);
       }
     } else if (this.input.reverse) {
-      // Dedicated Reverse Gear: smoothly slows down and reverses up to -160 px/s
-      this.player.speed = Math.max(-160, this.player.speed - 420 * dt);
+      // Dedicated Reverse Gear: smoothly slows forward motion and accelerates backward
+      const revRate = this.player.speed > 0 ? 640 : 380;
+      this.player.speed = Math.max(-210, this.player.speed - revRate * dt);
     } else if (this.input.up) {
-      this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
+      // Dedicated Accelerator: smooth forward acceleration
+      const fwdRate = this.player.speed < 0 ? 640 : accelRate;
+      this.player.speed = Math.min(maxSpeed, this.player.speed + fwdRate * dt);
     } else {
-      // Natural rolling resistance toward gentle cruise or stop from reverse
-      if (this.player.speed < 0) {
-        this.player.speed = Math.min(0, this.player.speed + 240 * dt);
-      } else if (this.player.speed < cruiseSpeed) {
-        this.player.speed = Math.min(cruiseSpeed, this.player.speed + 165 * dt);
-      } else {
-        this.player.speed = Math.max(cruiseSpeed, this.player.speed - 110 * dt);
+      // Natural rolling resistance coasting to 0 (no forced auto-acceleration)
+      if (this.player.speed > 0) {
+        this.player.speed = Math.max(0, this.player.speed - 135 * dt);
+      } else if (this.player.speed < 0) {
+        this.player.speed = Math.min(0, this.player.speed + 210 * dt);
       }
     }
 
-    // 2. Realistic Speed-Sensitive Steering, Momentum & Handbrake Drifting
+    // 2. Responsive Speed-Sensitive Steering, Counter-Steer & Drifting
     const rawSteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
-    this.player.steerInput += (rawSteer - this.player.steerInput) * (1 - Math.exp(-16 * dt));
+    this.player.steerInput += (rawSteer - this.player.steerInput) * (1 - Math.exp(-18 * dt));
     const reverseSign = this.player.speed < -10 ? -1 : 1;
     const steerDir = rawSteer * reverseSign;
-    const speedSteerFactor = Math.min(1, 0.38 + Math.abs(this.player.speed) / 380);
+    const speedSteerFactor = Math.min(1, 0.45 + Math.abs(this.player.speed) / 340);
     const handbrakeSliding = this.input.drift && Math.abs(this.player.speed) > 95;
     if (handbrakeSliding) {
-      // Handbrake scrubs forward speed slightly while freeing rear-end momentum
       this.player.speed *= Math.pow(0.68, dt);
     }
     const isDrifting =
@@ -2093,27 +2093,33 @@ class RacingScene {
     const isRain = this.level.id === 4;
     const isSnow = this.level.id === 10;
     const driftBoostSteer = 1 + this.player.driftIntensity * 0.38;
+    const counterSteerSnap = steerDir !== 0 && steerDir * this.player.vx < 0 ? 2.15 : 1.15;
     if (steerDir !== 0) {
-      this.player.vx += steerDir * steerAccel * speedSteerFactor * driftBoostSteer * (isRain ? 0.86 : isSnow ? 0.8 : 1) * dt;
+      this.player.vx +=
+        steerDir *
+        steerAccel *
+        counterSteerSnap *
+        speedSteerFactor *
+        driftBoostSteer *
+        (isRain ? 0.86 : isSnow ? 0.8 : 1) *
+        dt;
       const cap = maxSteerSpeed * speedSteerFactor * (1 + this.player.driftIntensity * 0.28);
       this.player.vx = Math.max(-cap, Math.min(cap, this.player.vx));
     } else {
-      const gripDamp = handbrakeSliding ? 0.14 : isSnow ? 0.085 : isRain ? 0.048 : this.player.driftIntensity > 0.2 ? 0.018 : 0.0014;
+      const gripDamp = handbrakeSliding ? 0.14 : isSnow ? 0.085 : isRain ? 0.048 : this.player.driftIntensity > 0.2 ? 0.018 : 0.001;
       this.player.vx *= Math.pow(gripDamp, dt);
       if (Math.abs(this.player.vx) < 2) this.player.vx = 0;
     }
 
     this.player.x += this.player.vx * dt;
     if (this.level.id === 7) {
-      // Gentle centrifugal push on sharp mountain switchbacks
       const slope = this.#getMountainCurveSlope(this.player.distancePx);
       this.player.x -= slope * this.player.speed * dt * 0.42;
     } else if (this.level.id === 8 || this.level.id === 10 || (EXTREME_LEVEL_THEMES[this.level.id]?.curved)) {
-      // Smooth sweeping curve drift
       const slope = this.#getForestCurveSlope(this.player.distancePx);
       this.player.x -= slope * this.player.speed * dt * (isSnow ? 0.45 : 0.34);
     }
-    this.player.distancePx += this.player.speed * dt;
+    this.player.distancePx = Math.max(0, this.player.distancePx + this.player.speed * dt);
     this.camera.y = this.player.distancePx;
 
     // Car rotation while turning + momentum slip angle during handbrake/drift
@@ -2231,12 +2237,15 @@ class RacingScene {
       this.camera.shake = Math.max(0, this.camera.shake - dt * 28);
     }
 
-    // 5. Update Scenery Wrapping
+    // 5. Update Scenery Wrapping (Bidirectional for Forward & Reverse)
     const wrapSpan = Math.max(height + 400, 1400);
     for (const item of this.scenery) {
       item.yOffset += this.player.speed * dt;
       if (item.yOffset > wrapSpan) {
         item.yOffset -= wrapSpan;
+        item.laneOffset = 48 + Math.random() * 190;
+      } else if (item.yOffset < 0) {
+        item.yOffset += wrapSpan;
         item.laneOffset = 48 + Math.random() * 190;
       }
     }
