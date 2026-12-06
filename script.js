@@ -156,11 +156,11 @@ const WORLD_DATA = Object.freeze([
     accent: "#66e3ff",
     glow: "rgba(102, 227, 255, 0.52)",
     levels: [
-      { id: 11, name: "FROSTLINE", difficulty: "ELITE", distance: "3.5 KM" },
-      { id: 12, name: "AURORA PASS", difficulty: "ELITE", distance: "3.9 KM" },
-      { id: 13, name: "CRYO HAIRPINS", difficulty: "EXPERT", distance: "4.4 KM" },
-      { id: 14, name: "BLIZZARD RUN", difficulty: "EXPERT", distance: "4.8 KM" },
-      { id: 15, name: "SUBZERO TITAN", difficulty: "BOSS", distance: "5.4 KM" },
+      { id: 11, name: "VOLCANO RUN", difficulty: "ELITE", distance: "3.6 KM" },
+      { id: 12, name: "NEON HIGHWAY", difficulty: "ELITE", distance: "4.0 KM" },
+      { id: 13, name: "COASTAL ESCAPE", difficulty: "EXPERT", distance: "4.4 KM" },
+      { id: 14, name: "FACTORY ZONE", difficulty: "EXPERT", distance: "4.8 KM" },
+      { id: 15, name: "THUNDER ROAD", difficulty: "BOSS", distance: "5.4 KM" },
     ],
   },
   {
@@ -1558,7 +1558,69 @@ const TRAFFIC_ARCHETYPES = Object.freeze([
   { kind: "rock", w: 44, h: 38, speed: 0, body: "#6e3b24", accent: "#ffb800" },
   { kind: "crack", w: 54, h: 34, speed: 0, body: "#0d090c", accent: "#ffb800" },
   { kind: "snowbank", w: 52, h: 32, speed: 0, body: "#e8f6ff", accent: "#66e3ff" },
+  { kind: "machinery", w: 60, h: 34, speed: 0, body: "#2a323d", accent: "#ffb800" },
 ]);
+
+const EXTREME_LEVEL_THEMES = Object.freeze({
+  11: {
+    bg: "#1f0605",
+    band: "#380b07",
+    road: "#1d1212",
+    curb: "#ff4500",
+    effects: "volcano",
+    pool: [1, 3, 5, 5],
+    shortcutFuel: 34,
+    shortcutPts: 480,
+    finishLabel: "VOLCANO ESCAPE",
+  },
+  12: {
+    bg: "#050414",
+    band: "#0c0929",
+    road: "#0e1326",
+    curb: "#00f0ff",
+    effects: "neon",
+    speedBonus: 130,
+    pool: [1, 3, 3, 4],
+    shortcutFuel: 30,
+    shortcutPts: 450,
+    finishLabel: "HYPER FINISH",
+  },
+  13: {
+    bg: "#0a4b63",
+    band: "#0e6480",
+    road: "#242c36",
+    curb: "#ffe082",
+    effects: "coastal",
+    narrow: true,
+    curved: true,
+    pool: [0, 1, 5],
+    shortcutFuel: 32,
+    shortcutPts: 460,
+    finishLabel: "COASTAL FINISH",
+  },
+  14: {
+    bg: "#12151c",
+    band: "#1c212b",
+    road: "#1b2029",
+    curb: "#ffb800",
+    effects: "factory",
+    pool: [2, 4, 8, 8],
+    shortcutFuel: 32,
+    shortcutPts: 500,
+    finishLabel: "FACTORY EXIT",
+  },
+  15: {
+    bg: "#040812",
+    band: "#081224",
+    road: "#101829",
+    curb: "#66e3ff",
+    effects: "thunder",
+    pool: [0, 1, 3, 4],
+    shortcutFuel: 36,
+    shortcutPts: 550,
+    finishLabel: "STORM CONQUERED",
+  },
+});
 
 /**
  * Phase 5-9: Core 2D Top-Down Racing Environment.
@@ -1870,8 +1932,10 @@ class RacingScene {
     const targetNitroInt = this.player.nitroActive ? 1 : 0;
     this.player.nitroIntensity += (targetNitroInt - this.player.nitroIntensity) * (1 - Math.exp(-10 * dt));
 
-    const maxSpeed = 520 + (this.car.stats.speed / 100) * 280 + this.player.nitroIntensity * 320;
-    const cruiseSpeed = 340 + this.player.nitroIntensity * 380;
+    const extreme = EXTREME_LEVEL_THEMES[this.level.id];
+    const extremeBonus = extreme && extreme.speedBonus ? extreme.speedBonus : 0;
+    const maxSpeed = 520 + (this.car.stats.speed / 100) * 280 + extremeBonus + this.player.nitroIntensity * 320;
+    const cruiseSpeed = 340 + extremeBonus * 0.6 + this.player.nitroIntensity * 380;
     const accelRate = 240 + (this.car.stats.accel / 100) * 160 + this.player.nitroIntensity * 420;
     const steerAccel = 1650 + (this.car.stats.handling / 100) * 850;
     const maxSteerSpeed = 360 + (this.car.stats.handling / 100) * 120;
@@ -1920,7 +1984,7 @@ class RacingScene {
       // Gentle centrifugal push on sharp mountain switchbacks
       const slope = this.#getMountainCurveSlope(this.player.distancePx);
       this.player.x -= slope * this.player.speed * dt * 0.42;
-    } else if (this.level.id === 8 || this.level.id === 10) {
+    } else if (this.level.id === 8 || this.level.id === 10 || (EXTREME_LEVEL_THEMES[this.level.id]?.curved)) {
       // Smooth sweeping curve drift
       const slope = this.#getForestCurveSlope(this.player.distancePx);
       this.player.x -= slope * this.player.speed * dt * (isSnow ? 0.45 : 0.34);
@@ -2194,6 +2258,10 @@ class RacingScene {
       const relSpeed = this.player.speed - obs.speed;
       obs.y += relSpeed * dt;
       obs.phase += dt * 3;
+      if (obs.kind === "machinery") {
+        // Level 14: Moving factory machinery arm oscillating across lanes
+        obs.x = Math.sin(obs.phase * 0.9) * (roadHalfW * 0.62);
+      }
 
       // Forgiving arcade AABB collision check
       const dx = Math.abs(this.player.x - obs.x);
@@ -2214,8 +2282,8 @@ class RacingScene {
       }
     }
 
-    // 10. Level 4: Rain Storm, Water Puddles, Splashes & Lightning
-    if (this.level.id === 4) {
+    // 10. Rain Storm / Thunder Road (Level 4 & Level 15)
+    if (this.level.id === 4 || this.level.id === 15) {
       for (const r of this.raindrops) {
         r.y += r.speed * dt;
         r.x -= 0.14 * dt;
@@ -2282,10 +2350,11 @@ class RacingScene {
         if (ws.life <= 0) this.waterSplashes.splice(i, 1);
       }
 
+      // Thunder & Lightning flashes (more frequent in Level 15 Thunder Road)
       this.lightningTimer -= dt;
       if (this.lightningTimer <= 0) {
-        this.lightningAlpha = 0.72;
-        this.lightningTimer = 4.8 + Math.random() * 4.2;
+        this.lightningAlpha = this.level.id === 15 ? 0.85 : 0.72;
+        this.lightningTimer = (this.level.id === 15 ? 2.6 : 4.8) + Math.random() * 3.5;
         this.sound.playThunder();
       }
       if (this.lightningAlpha > 0) {
@@ -2349,8 +2418,8 @@ class RacingScene {
       }
     }
 
-    // 11. Level 5: Desert Sandstorm & Dust Trails
-    if (this.level.id === 5) {
+    // 11. Desert Sandstorm / Volcano Embers (Level 5 & Level 11)
+    if (this.level.id === 5 || this.level.id === 11) {
       for (const sp of this.sandParticles) {
         sp.x += sp.speed * dt;
         sp.y += 0.22 * dt;
@@ -2439,19 +2508,22 @@ class RacingScene {
     if (availableLanes.length === 0) return;
 
     const laneX = availableLanes[Math.floor(Math.random() * availableLanes.length)];
-    const pool = isLevel1
-      ? TRAFFIC_ARCHETYPES.slice(0, 3)
-      : this.level.id === 2
-        ? TRAFFIC_ARCHETYPES.slice(0, 4)
-        : this.level.id === 5
-          ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[5], TRAFFIC_ARCHETYPES[5]]
-          : this.level.id === 6
-            ? [TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[0]]
-            : this.level.id === 9
-              ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[4], TRAFFIC_ARCHETYPES[6], TRAFFIC_ARCHETYPES[6]]
-              : this.level.id === 10
-                ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[7], TRAFFIC_ARCHETYPES[7]]
-                : TRAFFIC_ARCHETYPES.slice(0, 5);
+    const extreme = EXTREME_LEVEL_THEMES[this.level.id];
+    const pool = extreme
+      ? extreme.pool.map((idx) => TRAFFIC_ARCHETYPES[idx])
+      : isLevel1
+        ? TRAFFIC_ARCHETYPES.slice(0, 3)
+        : this.level.id === 2
+          ? TRAFFIC_ARCHETYPES.slice(0, 4)
+          : this.level.id === 5
+            ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[5], TRAFFIC_ARCHETYPES[5]]
+            : this.level.id === 6
+              ? [TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[0]]
+              : this.level.id === 9
+                ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[4], TRAFFIC_ARCHETYPES[6], TRAFFIC_ARCHETYPES[6]]
+                : this.level.id === 10
+                  ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[7], TRAFFIC_ARCHETYPES[7]]
+                  : TRAFFIC_ARCHETYPES.slice(0, 5);
     const arch = pool[Math.floor(Math.random() * pool.length)];
 
     this.traffic.push({
@@ -2634,7 +2706,7 @@ class RacingScene {
   }
 
   #getRoadHalfWidth(width) {
-    if (this.level && this.level.id === 7) {
+    if (this.level && (this.level.id === 7 || EXTREME_LEVEL_THEMES[this.level.id]?.narrow)) {
       return Math.min(width * 0.25, 178);
     }
     if (this.level && (this.level.id === 8 || this.level.id === 10)) {
@@ -2694,8 +2766,9 @@ class RacingScene {
       // Spawn high-reward fuel canisters inside the shortcut lane
       const isLevel3 = this.level.id === 3;
       const isLevel5 = this.level.id === 5;
-      const count = this.level.id === 2 || isLevel3 || isLevel5 ? 4 : 3;
-      const stepDist = this.level.id === 2 || isLevel3 || isLevel5 ? 400 : 520;
+      const extreme = EXTREME_LEVEL_THEMES[this.level.id];
+      const count = this.level.id === 2 || isLevel3 || isLevel5 || extreme ? 4 : 3;
+      const stepDist = this.level.id === 2 || isLevel3 || isLevel5 || extreme ? 400 : 520;
       const laneX = sr.side * (roadHalfW + sr.width * 0.48);
       for (let i = 0; i < count; i++) {
         const canDist = sr.startDist + sr.forkLen + 220 + i * stepDist;
@@ -2703,8 +2776,8 @@ class RacingScene {
           x: laneX,
           y: -(canDist - d),
           isSideRoute: true,
-          fuelValue: 32,
-          points: isLevel3 ? 450 : 400,
+          fuelValue: extreme ? extreme.shortcutFuel : 32,
+          points: extreme ? extreme.shortcutPts : isLevel3 ? 450 : 400,
           phase: i * 0.9,
           magnetized: false,
         });
@@ -2803,7 +2876,8 @@ class RacingScene {
     this.#drawTerrain(ctx, width, height, roadCenterX, roadHalfW);
 
     // 2. Detailed Scrolling Top-Down Road & Curbs + Animated Finish Line
-    if (this.level.id === 7 || this.level.id === 8 || this.level.id === 10) {
+    const isCurvedExtreme = Boolean(EXTREME_LEVEL_THEMES[this.level.id]?.curved);
+    if (this.level.id === 7 || this.level.id === 8 || this.level.id === 10 || isCurvedExtreme) {
       this.#drawMountainRoad(ctx, width, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
     } else {
       this.#drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled);
@@ -2822,7 +2896,7 @@ class RacingScene {
     // 4. Fuel Canisters, Puddles, Traffic, Falling Rocks, Exhaust & Pickup Bursts
     ctx.save();
     ctx.translate(roadCenterX, carScreenY);
-    if (this.level.id === 4) {
+    if (this.level.id === 4 || this.level.id === 15) {
       this.#drawPuddles(ctx, time);
     }
     this.#drawParticles(ctx, glowEnabled);
@@ -2853,11 +2927,11 @@ class RacingScene {
       ctx.restore();
     }
 
-    // 7. Level 4: Animated Rainfall & Lightning Flash
-    if (this.level.id === 4) {
+    // 7. Rain Storm / Thunder Road: Animated Rainfall & Lightning Flash
+    if (this.level.id === 4 || this.level.id === 15) {
       ctx.save();
-      ctx.strokeStyle = "rgba(170, 225, 255, 0.48)";
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = this.level.id === 15 ? "rgba(190, 235, 255, 0.62)" : "rgba(170, 225, 255, 0.48)";
+      ctx.lineWidth = this.level.id === 15 ? 1.6 : 1.3;
       ctx.beginPath();
       for (const r of this.raindrops) {
         const rx = r.x * width;
@@ -2874,8 +2948,8 @@ class RacingScene {
       ctx.restore();
     }
 
-    // 8. Level 5: Desert Sandstorm & Heat-Wave Mirage Effects
-    if (this.level.id === 5) {
+    // 8. Level 5 / Level 11: Sandstorm or Volcano Heat-Wave & Embers
+    if (this.level.id === 5 || this.level.id === 11) {
       this.#drawDesertEffects(ctx, width, height, time);
     }
 
@@ -3073,6 +3147,24 @@ class RacingScene {
       return;
     }
 
+    const extreme = EXTREME_LEVEL_THEMES[this.level.id];
+    if (extreme) {
+      ctx.fillStyle = extreme.bg;
+      ctx.fillRect(0, 0, width, height);
+      const bandH = 140;
+      const offsetY = this.camera.y % (bandH * 2);
+      ctx.fillStyle = extreme.band;
+      for (let y = offsetY - bandH * 2; y < height + bandH; y += bandH * 2) {
+        ctx.fillRect(0, y, width, bandH);
+      }
+      if (this.level.id === 13) {
+        // Coastal Escape: sandy cliff on right side
+        ctx.fillStyle = "#c2925a";
+        ctx.fillRect(roadCenterX + roadHalfW, 0, width - (roadCenterX + roadHalfW), height);
+      }
+      return;
+    }
+
     const { theme, accent } = this.world;
     const bgMap = {
       metropolis: "#060b16",
@@ -3107,7 +3199,8 @@ class RacingScene {
   #drawMountainRoad(ctx, width, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled) {
     const isForest = this.level.id === 8;
     const isSnow = this.level.id === 10;
-    const getCurve = isForest || isSnow
+    const extreme = EXTREME_LEVEL_THEMES[this.level.id];
+    const getCurve = isForest || isSnow || extreme?.curved
       ? (d) => this.#getForestCurveOffset(d)
       : (d) => this.#getMountainCurveOffset(d);
     const step = 20;
@@ -3121,7 +3214,7 @@ class RacingScene {
 
     ctx.save();
     // Winding asphalt
-    ctx.fillStyle = isSnow ? "#1b334f" : isForest ? "#1b2421" : "#1a2232";
+    ctx.fillStyle = extreme ? extreme.road : isSnow ? "#1b334f" : isForest ? "#1b2421" : "#1a2232";
     ctx.beginPath();
     ctx.moveTo(pts[0].cx - roadHalfW, pts[0].y);
     for (const p of pts) ctx.lineTo(p.cx - roadHalfW, p.y);
@@ -3130,7 +3223,7 @@ class RacingScene {
     ctx.fill();
 
     // Glowing guardrails / curbs
-    ctx.strokeStyle = isSnow ? "#66e3ff" : isForest ? "#00e676" : "#ffb800";
+    ctx.strokeStyle = extreme ? extreme.curb : isSnow ? "#66e3ff" : isForest ? "#00e676" : "#ffb800";
     ctx.lineWidth = 4;
     if (glowEnabled) {
       ctx.shadowColor = ctx.strokeStyle;
@@ -3160,7 +3253,7 @@ class RacingScene {
     }
 
     // Animated Mountain Waterfalls cascading alongside cliff edges (Level 7 only)
-    if (!isForest && !isSnow) {
+    if (!isForest && !isSnow && !extreme) {
       const wfSpacing = 620;
     const wfOffset = this.camera.y % wfSpacing;
     for (let wy = wfOffset - wfSpacing; wy < height + wfSpacing; wy += wfSpacing) {
@@ -3535,11 +3628,19 @@ class RacingScene {
     ctx.fillStyle = isDesertFinish || isBridgeFinish ? "#ffe082" : "#ffffff";
     ctx.font = "900 14px Orbitron, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(
-      isDesertFinish ? "OASIS FINISH" : isForestFinish ? "FOREST FINISH" : isBridgeFinish ? "BRIDGE CLEARED" : isSnowFinish ? "WINTER FINISH" : "FINISH",
-      roadCenterX,
-      finishScreenY - cellH - 10
-    );
+    const extreme = EXTREME_LEVEL_THEMES[this.level.id];
+    const finishText = extreme
+      ? extreme.finishLabel
+      : isDesertFinish
+        ? "OASIS FINISH"
+        : isForestFinish
+          ? "FOREST FINISH"
+          : isBridgeFinish
+            ? "BRIDGE CLEARED"
+            : isSnowFinish
+              ? "WINTER FINISH"
+              : "FINISH";
+    ctx.fillText(finishText, roadCenterX, finishScreenY - cellH - 10);
     ctx.restore();
   }
 
@@ -3601,6 +3702,24 @@ class RacingScene {
   #drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled) {
     const isCountryside = this.level.id === 1;
     const isDesert = this.level.id === 5;
+    const extreme = EXTREME_LEVEL_THEMES[this.level.id];
+    if (extreme) {
+      ctx.fillStyle = extreme.bg;
+      ctx.fillRect(0, 0, width, height);
+      const bandH = 140;
+      const offsetY = this.camera.y % (bandH * 2);
+      ctx.fillStyle = extreme.band;
+      for (let y = offsetY - bandH * 2; y < height + bandH; y += bandH * 2) {
+        ctx.fillRect(0, y, width, bandH);
+      }
+      if (this.level.id === 13) {
+        // Coastal Escape: sandy cliff on right side
+        ctx.fillStyle = "#c2925a";
+        ctx.fillRect(roadCenterX + roadHalfW, 0, width - (roadCenterX + roadHalfW), height);
+      }
+      return;
+    }
+
     const { theme, accent } = this.world;
 
     for (const item of this.scenery) {
@@ -4190,6 +4309,19 @@ class RacingScene {
         ctx.beginPath();
         ctx.ellipse(-4, -4, obs.w * 0.34, obs.h * 0.25, 0, 0, Math.PI * 2);
         ctx.fill();
+      } else if (obs.kind === "machinery") {
+        // Level 14: Moving Factory Machinery / Sweeping Crusher Arm
+        ctx.fillStyle = obs.body;
+        ctx.strokeStyle = obs.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-obs.w * 0.5, -obs.h * 0.5, obs.w, obs.h, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffb800";
+        for (let sx = -20; sx <= 16; sx += 12) {
+          ctx.fillRect(sx, -obs.h * 0.35, 6, obs.h * 0.7);
+        }
       } else {
         // Enemy Traffic Vehicle (Sedan, Muscle, Truck, Coupe)
         const w = obs.w;
