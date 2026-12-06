@@ -285,9 +285,9 @@
         </div>
 
         <div class="race-top-right">
-          <div class="race-timer-pill">
-            <span class="timer-label">TIME</span>
-            <strong id="race-timer" class="timer-value">00:00.0</strong>
+          <div class="race-timer-pill" id="race-timer-pill">
+            <span class="timer-label">TIME LEFT</span>
+            <strong id="race-timer" class="timer-value">00:30.0</strong>
           </div>
           <div class="hud-badge race-car-pill">
             <span id="race-car-label">APEX VORTEX</span>
@@ -476,6 +476,36 @@
           <button type="button" id="btn-victory-levels" class="modal-action-btn modal-action-btn--ghost">LEVEL SELECT</button>
           <button type="button" id="btn-victory-credits" class="modal-action-btn modal-action-btn--ghost">CREDITS</button>
           <button type="button" id="btn-victory-next" class="modal-action-btn">NEXT LEVEL</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Game Over / Time Expired Modal -->
+    <div id="modal-gameover" class="arcade-modal" role="dialog" aria-modal="true" aria-labelledby="gameover-title" hidden>
+      <div class="modal-backdrop"></div>
+      <div class="modal-card modal-card--compact gameover-card">
+        <header class="modal-header">
+          <div>
+            <p class="modal-kicker" id="gameover-kicker">TIME EXPIRED</p>
+            <h2 id="gameover-title" class="modal-title">GAME OVER</h2>
+          </div>
+        </header>
+        <div class="modal-body">
+          <div class="victory-stats">
+            <div class="victory-stat">
+              <span>DISTANCE</span>
+              <strong id="gameover-dist">0.00 KM</strong>
+            </div>
+            <div class="victory-stat">
+              <span>SCORE</span>
+              <strong id="gameover-score">0</strong>
+            </div>
+          </div>
+          <p class="modal-message">Time ran out before crossing the finish line. Try again!</p>
+        </div>
+        <footer class="modal-footer modal-footer--split">
+          <button type="button" id="btn-gameover-levels" class="modal-action-btn modal-action-btn--ghost">LEVEL SELECT</button>
+          <button type="button" id="btn-gameover-retry" class="modal-action-btn">RETRY</button>
         </footer>
       </div>
     </div>
