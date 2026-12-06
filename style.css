@@ -1637,16 +1637,15 @@ body {
 }
 
 .life-pip {
-  width: 14px;
-  height: 14px;
-  background: rgba(255, 255, 255, 0.14);
-  clip-path: polygon(50% 0%, 100% 35%, 82% 100%, 18% 100%, 0% 35%);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, box-shadow 0.25s ease;
+  font-size: 1rem;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.16);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease, text-shadow 0.25s ease;
 }
 
 .life-pip.is-active {
-  background: var(--accent-crimson);
-  box-shadow: 0 0 12px rgba(255, 42, 85, 0.85);
+  color: var(--accent-crimson);
+  text-shadow: 0 0 8px rgba(217, 72, 95, 0.65);
 }
 
 /* Race Timer */

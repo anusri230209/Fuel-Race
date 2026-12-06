@@ -4987,6 +4987,7 @@ class FuelRushApp {
     this.victoryTimer = null;
     this.introTimer = null;
     this.hintTimer = null;
+    this.navTimer = null;
 
     // Smoothly interpolated HUD display values
     this.hudDisplay = {
@@ -5384,9 +5385,10 @@ class FuelRushApp {
     this.#syncLevelUI();
 
     const curtain = document.getElementById("screen-transition");
+    clearTimeout(this.navTimer);
     if (curtain && this.state.screen === "race") {
       curtain.classList.add("is-active");
-      setTimeout(() => {
+      this.navTimer = setTimeout(() => {
         this.#startRace(this.state.selectedCar, WORLD_DATA[targetWorldIdx], targetLevel);
         curtain.classList.remove("is-active");
       }, 160);
