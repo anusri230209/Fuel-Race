@@ -145,7 +145,7 @@ const WORLD_DATA = Object.freeze([
       { id: 7, name: "MOUNTAIN CLIMB", difficulty: "ELITE", distance: "3.4 KM" },
       { id: 8, name: "FOREST RUN", difficulty: "ELITE", distance: "3.8 KM" },
       { id: 9, name: "BRIDGE BREAKER", difficulty: "ELITE", distance: "4.2 KM" },
-      { id: 10, name: "CANYON APEX", difficulty: "BOSS", distance: "4.8 KM" },
+      { id: 10, name: "SNOW DRIFT", difficulty: "BOSS", distance: "4.8 KM" },
     ],
   },
   {
@@ -1557,6 +1557,7 @@ const TRAFFIC_ARCHETYPES = Object.freeze([
   { kind: "barrier", w: 48, h: 22, speed: 0, body: "#1f1218", accent: "#ff2a55" },
   { kind: "rock", w: 44, h: 38, speed: 0, body: "#6e3b24", accent: "#ffb800" },
   { kind: "crack", w: 54, h: 34, speed: 0, body: "#0d090c", accent: "#ffb800" },
+  { kind: "snowbank", w: 52, h: 32, speed: 0, body: "#e8f6ff", accent: "#66e3ff" },
 ]);
 
 /**
@@ -1617,6 +1618,7 @@ class RacingScene {
     this.puddles = [];
     this.waterSplashes = [];
     this.dustTrails = [];
+    this.iceParticles = [];
     this.fallingRocks = [];
     this.rockSpawnTimer = 1.6;
     this.fallingRocks = [];
@@ -1642,6 +1644,15 @@ class RacingScene {
       vy: 140 + Math.random() * 120,
       size: 2.5 + Math.random() * 3.5,
       alpha: 0.35 + Math.random() * 0.45,
+    }));
+    this.iceParticles = [];
+    this.snowflakes = Array.from({ length: 75 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.4 + Math.random() * 2.6,
+      speedY: 0.14 + Math.random() * 0.16,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.45 + Math.random() * 0.45,
     }));
     this.dustTrails = [];
     this.sandParticles = Array.from({ length: 70 }, () => ({
@@ -1727,6 +1738,7 @@ class RacingScene {
     this.puddles = [];
     this.waterSplashes = [];
     this.dustTrails = [];
+    this.iceParticles = [];
     this.fallingRocks = [];
     this.rockSpawnTimer = 1.6;
     this.fallingRocks = [];
@@ -1752,6 +1764,15 @@ class RacingScene {
       vy: 140 + Math.random() * 120,
       size: 2.5 + Math.random() * 3.5,
       alpha: 0.35 + Math.random() * 0.45,
+    }));
+    this.iceParticles = [];
+    this.snowflakes = Array.from({ length: 75 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.4 + Math.random() * 2.6,
+      speedY: 0.14 + Math.random() * 0.16,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.45 + Math.random() * 0.45,
     }));
     this.dustTrails = [];
     this.sandParticles = Array.from({ length: 70 }, () => ({
@@ -1882,13 +1903,14 @@ class RacingScene {
     this.player.driftIntensity += (targetDrift - this.player.driftIntensity) * (1 - Math.exp(-9 * dt));
 
     const isRain = this.level.id === 4;
+    const isSnow = this.level.id === 10;
     const driftBoostSteer = 1 + this.player.driftIntensity * 0.35;
     if (steerDir !== 0) {
-      this.player.vx += steerDir * steerAccel * driftBoostSteer * (isRain ? 0.86 : 1) * dt;
+      this.player.vx += steerDir * steerAccel * driftBoostSteer * (isRain ? 0.86 : isSnow ? 0.8 : 1) * dt;
       const cap = maxSteerSpeed * (1 + this.player.driftIntensity * 0.25);
       this.player.vx = Math.max(-cap, Math.min(cap, this.player.vx));
     } else {
-      const gripDamp = isRain ? 0.048 : this.player.driftIntensity > 0.2 ? 0.015 : 0.0014;
+      const gripDamp = isSnow ? 0.085 : isRain ? 0.048 : this.player.driftIntensity > 0.2 ? 0.015 : 0.0014;
       this.player.vx *= Math.pow(gripDamp, dt);
       if (Math.abs(this.player.vx) < 2) this.player.vx = 0;
     }
@@ -1898,10 +1920,10 @@ class RacingScene {
       // Gentle centrifugal push on sharp mountain switchbacks
       const slope = this.#getMountainCurveSlope(this.player.distancePx);
       this.player.x -= slope * this.player.speed * dt * 0.42;
-    } else if (this.level.id === 8) {
-      // Smooth sweeping forest curve drift
+    } else if (this.level.id === 8 || this.level.id === 10) {
+      // Smooth sweeping curve drift
       const slope = this.#getForestCurveSlope(this.player.distancePx);
-      this.player.x -= slope * this.player.speed * dt * 0.34;
+      this.player.x -= slope * this.player.speed * dt * (isSnow ? 0.45 : 0.34);
     }
     this.player.distancePx += this.player.speed * dt;
     this.camera.y = this.player.distancePx;
@@ -2294,6 +2316,39 @@ class RacingScene {
       }
     }
 
+    // 15. Level 10: Falling Snow & Crystalline Ice Tire Spray
+    if (this.level.id === 10) {
+      for (const sf of this.snowflakes) {
+        sf.y += sf.speedY * dt;
+        sf.x += Math.sin(this.raceTime * 1.8 + sf.phase) * 0.025 * dt;
+        if (sf.y > 1.05) {
+          sf.y = -0.05;
+          sf.x = Math.random();
+        }
+      }
+
+      if (Math.abs(this.player.vx) > 55 && Math.random() < dt * 36) {
+        for (const side of [-1, 1]) {
+          this.iceParticles.push({
+            x: this.player.x + side * 16,
+            y: 34,
+            vx: side * (22 + Math.random() * 34) - this.player.vx * 0.15,
+            vy: 110 + this.player.speed * 0.3,
+            life: 1,
+            size: 2.2 + Math.random() * 3,
+          });
+        }
+      }
+
+      for (let i = this.iceParticles.length - 1; i >= 0; i--) {
+        const ip = this.iceParticles[i];
+        ip.x += ip.vx * dt;
+        ip.y += ip.vy * dt;
+        ip.life -= dt * 2.4;
+        if (ip.life <= 0) this.iceParticles.splice(i, 1);
+      }
+    }
+
     // 11. Level 5: Desert Sandstorm & Dust Trails
     if (this.level.id === 5) {
       for (const sp of this.sandParticles) {
@@ -2394,7 +2449,9 @@ class RacingScene {
             ? [TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[0]]
             : this.level.id === 9
               ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[4], TRAFFIC_ARCHETYPES[6], TRAFFIC_ARCHETYPES[6]]
-              : TRAFFIC_ARCHETYPES.slice(0, 5);
+              : this.level.id === 10
+                ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[7], TRAFFIC_ARCHETYPES[7]]
+                : TRAFFIC_ARCHETYPES.slice(0, 5);
     const arch = pool[Math.floor(Math.random() * pool.length)];
 
     this.traffic.push({
@@ -2484,9 +2541,13 @@ class RacingScene {
   }
 
   #spawnFuelCanister(roadHalfW, height) {
-    const isSideRoute = Math.random() < 0.36 || this.level.id === 7 || (this.level.id === 8 && Math.random() < 0.55);
+    const isSideRoute =
+      Math.random() < 0.36 ||
+      this.level.id === 7 ||
+      this.level.id === 10 ||
+      (this.level.id === 8 && Math.random() < 0.55);
     let x;
-    if (this.level.id === 7 || (this.level.id === 8 && isSideRoute)) {
+    if (this.level.id === 7 || this.level.id === 10 || (this.level.id === 8 && isSideRoute)) {
       const side = Math.random() > 0.5 ? 1 : -1;
       x = side * (roadHalfW - 25);
     } else if (isSideRoute) {
@@ -2576,7 +2637,7 @@ class RacingScene {
     if (this.level && this.level.id === 7) {
       return Math.min(width * 0.25, 178);
     }
-    if (this.level && this.level.id === 8) {
+    if (this.level && (this.level.id === 8 || this.level.id === 10)) {
       return Math.min(width * 0.31, 222);
     }
     return Math.min(width * 0.34, 245);
@@ -2742,7 +2803,7 @@ class RacingScene {
     this.#drawTerrain(ctx, width, height, roadCenterX, roadHalfW);
 
     // 2. Detailed Scrolling Top-Down Road & Curbs + Animated Finish Line
-    if (this.level.id === 7 || this.level.id === 8) {
+    if (this.level.id === 7 || this.level.id === 8 || this.level.id === 10) {
       this.#drawMountainRoad(ctx, width, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
     } else {
       this.#drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled);
@@ -2843,6 +2904,19 @@ class RacingScene {
         ctx.globalAlpha = db.alpha;
         ctx.fillStyle = "#8a96b2";
         ctx.fillRect(width * 0.5 + db.x, db.y, db.size, db.size * 1.4);
+      }
+      ctx.restore();
+    }
+
+    // 12. Level 10: Falling Snowflakes
+    if (this.level.id === 10) {
+      ctx.save();
+      for (const sf of this.snowflakes) {
+        ctx.globalAlpha = sf.alpha;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(sf.x * width, sf.y * height, sf.r, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
@@ -2986,6 +3060,19 @@ class RacingScene {
       return;
     }
 
+    if (this.level.id === 10) {
+      // Level 10: Snowy Winter Landscape & Ice Drifts
+      ctx.fillStyle = "#0e2238";
+      ctx.fillRect(0, 0, width, height);
+      const driftH = 160;
+      const offsetY = this.camera.y % (driftH * 2);
+      ctx.fillStyle = "#163352";
+      for (let y = offsetY - driftH * 2; y < height + driftH; y += driftH * 2) {
+        ctx.fillRect(0, y, width, driftH);
+      }
+      return;
+    }
+
     const { theme, accent } = this.world;
     const bgMap = {
       metropolis: "#060b16",
@@ -3019,7 +3106,8 @@ class RacingScene {
 
   #drawMountainRoad(ctx, width, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled) {
     const isForest = this.level.id === 8;
-    const getCurve = isForest
+    const isSnow = this.level.id === 10;
+    const getCurve = isForest || isSnow
       ? (d) => this.#getForestCurveOffset(d)
       : (d) => this.#getMountainCurveOffset(d);
     const step = 20;
@@ -3033,7 +3121,7 @@ class RacingScene {
 
     ctx.save();
     // Winding asphalt
-    ctx.fillStyle = isForest ? "#1b2421" : "#1a2232";
+    ctx.fillStyle = isSnow ? "#1b334f" : isForest ? "#1b2421" : "#1a2232";
     ctx.beginPath();
     ctx.moveTo(pts[0].cx - roadHalfW, pts[0].y);
     for (const p of pts) ctx.lineTo(p.cx - roadHalfW, p.y);
@@ -3042,7 +3130,7 @@ class RacingScene {
     ctx.fill();
 
     // Glowing guardrails / curbs
-    ctx.strokeStyle = isForest ? "#00e676" : "#ffb800";
+    ctx.strokeStyle = isSnow ? "#66e3ff" : isForest ? "#00e676" : "#ffb800";
     ctx.lineWidth = 4;
     if (glowEnabled) {
       ctx.shadowColor = ctx.strokeStyle;
@@ -3072,7 +3160,7 @@ class RacingScene {
     }
 
     // Animated Mountain Waterfalls cascading alongside cliff edges (Level 7 only)
-    if (!isForest) {
+    if (!isForest && !isSnow) {
       const wfSpacing = 620;
     const wfOffset = this.camera.y % wfSpacing;
     for (let wy = wfOffset - wfSpacing; wy < height + wfSpacing; wy += wfSpacing) {
@@ -3414,7 +3502,8 @@ class RacingScene {
     const isDesertFinish = this.level.id === 5;
     const isForestFinish = this.level.id === 8;
     const isBridgeFinish = this.level.id === 9;
-    const archColor = isDesertFinish || isBridgeFinish ? "#ffb800" : "#00e676";
+    const isSnowFinish = this.level.id === 10;
+    const archColor = isDesertFinish || isBridgeFinish ? "#ffb800" : isSnowFinish ? "#66e3ff" : "#00e676";
     ctx.strokeStyle = archColor;
     ctx.lineWidth = 3;
     if (glowEnabled) {
@@ -3447,7 +3536,7 @@ class RacingScene {
     ctx.font = "900 14px Orbitron, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(
-      isDesertFinish ? "OASIS FINISH" : isForestFinish ? "FOREST FINISH" : isBridgeFinish ? "BRIDGE CLEARED" : "FINISH",
+      isDesertFinish ? "OASIS FINISH" : isForestFinish ? "FOREST FINISH" : isBridgeFinish ? "BRIDGE CLEARED" : isSnowFinish ? "WINTER FINISH" : "FINISH",
       roadCenterX,
       finishScreenY - cellH - 10
     );
@@ -3545,6 +3634,35 @@ class RacingScene {
           ctx.fillStyle = "#165239";
           ctx.beginPath();
           ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
+
+      if (this.level.id === 10) {
+        // Level 10: Snow-Frosted Pines & Glowing Ice Crystals
+        if (item.kind === 0 || item.kind === 1) {
+          ctx.fillStyle = "#164663";
+          ctx.beginPath();
+          ctx.arc(0, 0, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#e6f6ff";
+          ctx.beginPath();
+          ctx.arc(-3, -3, 12, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = "#66e3ff";
+          if (glowEnabled) {
+            ctx.shadowColor = "#66e3ff";
+            ctx.shadowBlur = 12 * pulse;
+          }
+          ctx.beginPath();
+          ctx.moveTo(0, -16);
+          ctx.lineTo(12, 0);
+          ctx.lineTo(0, 16);
+          ctx.lineTo(-12, 0);
+          ctx.closePath();
           ctx.fill();
         }
         ctx.restore();
@@ -3792,9 +3910,20 @@ class RacingScene {
 
   #drawParticles(ctx, glowEnabled) {
     ctx.save();
+    const isSnow = this.level.id === 10;
     for (const m of this.skidMarks) {
-      ctx.fillStyle = `rgba(8, 10, 16, ${m.alpha.toFixed(2)})`;
+      ctx.fillStyle = isSnow
+        ? `rgba(190, 235, 255, ${m.alpha.toFixed(2)})`
+        : `rgba(8, 10, 16, ${m.alpha.toFixed(2)})`;
       ctx.fillRect(m.x - m.w * 0.5, m.y, m.w, 12);
+    }
+
+    for (const ip of this.iceParticles) {
+      ctx.globalAlpha = Math.max(0, ip.life * 0.85);
+      ctx.fillStyle = "#d4f5ff";
+      ctx.beginPath();
+      ctx.arc(ip.x, ip.y, ip.size, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     for (const sm of this.driftSmoke) {
@@ -4048,6 +4177,19 @@ class RacingScene {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      } else if (obs.kind === "snowbank") {
+        // Snow-Covered Drift Mound Obstacle
+        ctx.fillStyle = "#b8e2ff";
+        ctx.strokeStyle = "#66e3ff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-obs.w * 0.5, -obs.h * 0.5, obs.w, obs.h, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(-4, -4, obs.w * 0.34, obs.h * 0.25, 0, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         // Enemy Traffic Vehicle (Sedan, Muscle, Truck, Coupe)
         const w = obs.w;
