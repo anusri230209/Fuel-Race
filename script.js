@@ -1546,6 +1546,19 @@ class RacingScene {
     this.trafficSpawnTimer = 0.8;
     this.refuelFlash = 0;
 
+    this.sideRoute = {
+      active: false,
+      side: 1,
+      startDist: 1800,
+      forkLen: 380,
+      straightLen: 1850,
+      mergeLen: 420,
+      width: 132,
+      entered: false,
+      cleared: false,
+      nextRouteDist: 1800,
+    };
+
     this.#initScenery();
     this.#initWindLines();
   }
@@ -1585,6 +1598,11 @@ class RacingScene {
     this.fuelSpawnTimer = 0.4;
     this.trafficSpawnTimer = 0.9;
     this.refuelFlash = 0;
+    this.sideRoute.active = false;
+    this.sideRoute.entered = false;
+    this.sideRoute.cleared = false;
+    this.sideRoute.startDist = 1800;
+    this.sideRoute.nextRouteDist = 1800;
     this.clearInput();
     this.#initScenery();
   }
@@ -1718,18 +1736,30 @@ class RacingScene {
       if (sm.life <= 0) this.driftSmoke.splice(i, 1);
     }
 
-    // 3. Road Boundary Collision Detection
-    const limitX = roadHalfW - this.player.width * 0.56;
+    // 3. Road Boundary Collision Detection (with Dynamic Branching Side Route)
+    this.#updateSideRoute(roadHalfW, height);
+    const { extra: sideExtra, phase: routePhase } = this.#getSideRouteExtraAt(this.player.distancePx);
+    const leftExtra = this.sideRoute.active && this.sideRoute.side === -1 ? sideExtra : 0;
+    const rightExtra = this.sideRoute.active && this.sideRoute.side === 1 ? sideExtra : 0;
+
+    const minLimitX = -roadHalfW - leftExtra + this.player.width * 0.56;
+    const maxLimitX = roadHalfW + rightExtra - this.player.width * 0.56;
     if (this.bumpCooldown > 0) this.bumpCooldown -= dt;
 
-    if (this.player.x < -limitX) {
-      this.player.x = -limitX;
-      this.#handleBoundaryHit(-1, Math.abs(this.player.vx));
-      this.player.vx = Math.abs(this.player.vx) * 0.45 + 65;
-    } else if (this.player.x > limitX) {
-      this.player.x = limitX;
-      this.#handleBoundaryHit(1, Math.abs(this.player.vx));
-      this.player.vx = -(Math.abs(this.player.vx) * 0.45 + 65);
+    if (this.player.x < minLimitX) {
+      const isMergingGuide = routePhase === "merge" && this.sideRoute.side === -1;
+      this.player.x = minLimitX;
+      if (!isMergingGuide) {
+        this.#handleBoundaryHit(-1, Math.abs(this.player.vx));
+      }
+      this.player.vx = isMergingGuide ? Math.max(95, Math.abs(this.player.vx) * 0.3) : Math.abs(this.player.vx) * 0.45 + 65;
+    } else if (this.player.x > maxLimitX) {
+      const isMergingGuide = routePhase === "merge" && this.sideRoute.side === 1;
+      this.player.x = maxLimitX;
+      if (!isMergingGuide) {
+        this.#handleBoundaryHit(1, Math.abs(this.player.vx));
+      }
+      this.player.vx = isMergingGuide ? -Math.max(95, Math.abs(this.player.vx) * 0.3) : -(Math.abs(this.player.vx) * 0.45 + 65);
     }
 
     // 4. Smooth Camera Follow (horizontal tracking + impact shake)
@@ -2067,6 +2097,111 @@ class RacingScene {
     return Math.min(width * 0.34, 245);
   }
 
+  #getSideRouteExtraAt(dist) {
+    const sr = this.sideRoute;
+    if (!sr.active) return { extra: 0, phase: "none" };
+    const rel = dist - sr.startDist;
+    const total = sr.forkLen + sr.straightLen + sr.mergeLen;
+    if (rel < 0 || rel > total) return { extra: 0, phase: "none" };
+
+    if (rel < sr.forkLen) {
+      const t = rel / sr.forkLen;
+      const smooth = t * t * (3 - 2 * t);
+      return { extra: smooth * sr.width, phase: "fork" };
+    }
+    if (rel < sr.forkLen + sr.straightLen) {
+      return { extra: sr.width, phase: "straight" };
+    }
+    const t = (rel - sr.forkLen - sr.straightLen) / sr.mergeLen;
+    const smooth = 1 - t * t * (3 - 2 * t);
+    return { extra: smooth * sr.width, phase: "merge" };
+  }
+
+  #updateSideRoute(roadHalfW, height) {
+    const sr = this.sideRoute;
+    const d = this.player.distancePx;
+
+    if (!sr.active && d >= sr.nextRouteDist - height) {
+      sr.active = true;
+      sr.side = Math.random() > 0.5 ? 1 : -1;
+      sr.startDist = sr.nextRouteDist;
+      sr.entered = false;
+      sr.cleared = false;
+
+      // Spawn 3 high-reward fuel canisters inside the shortcut lane
+      const laneX = sr.side * (roadHalfW + sr.width * 0.48);
+      for (let i = 0; i < 3; i++) {
+        const canDist = sr.startDist + sr.forkLen + 260 + i * 520;
+        this.fuelCans.push({
+          x: laneX,
+          y: -(canDist - d),
+          isSideRoute: true,
+          fuelValue: 32,
+          points: 400,
+          phase: i * 0.9,
+          magnetized: false,
+        });
+      }
+    }
+
+    if (sr.active) {
+      const total = sr.forkLen + sr.straightLen + sr.mergeLen;
+      const inShortcutZone = sr.side * this.player.x > roadHalfW * 0.88;
+
+      if (!sr.entered && d > sr.startDist + sr.forkLen * 0.5 && inShortcutZone) {
+        sr.entered = true;
+        this.player.score += 250;
+        this.sound.playFuelPickup(true);
+        this.floatingPopups.push({
+          x: this.player.x,
+          y: -50,
+          text: "SHORTCUT! +250",
+          color: "#00f0ff",
+          life: 1.15,
+        });
+      }
+
+      if (sr.entered && !sr.cleared && d > sr.startDist + total - 80) {
+        sr.cleared = true;
+        this.player.score += 200;
+        this.floatingPopups.push({
+          x: this.player.x,
+          y: -50,
+          text: "ROUTE CLEARED +200!",
+          color: "#00e676",
+          life: 1.15,
+        });
+      }
+
+      if (d > sr.startDist + total + height * 0.6) {
+        sr.active = false;
+        sr.nextRouteDist = d + 3400;
+      }
+    }
+  }
+
+  getRouteStatusText() {
+    const sr = this.sideRoute;
+    const d = this.player.distancePx;
+    if (!sr.active) return null;
+
+    const distToStart = sr.startDist - d;
+    if (distToStart > 0 && distToStart < 1200) {
+      return sr.side === 1 ? "SHORTCUT AHEAD (2X FUEL) >>>" : "<<< SHORTCUT AHEAD (2X FUEL)";
+    }
+    const { phase } = this.#getSideRouteExtraAt(d);
+    if (phase === "fork") {
+      return sr.side === 1 ? "BRANCH RIGHT FOR 2X FUEL >>>" : "<<< BRANCH LEFT FOR 2X FUEL";
+    }
+    if (phase === "straight") {
+      return "RISKY SHORTCUT ACTIVE • 2X FUEL";
+    }
+    if (phase === "merge") {
+      return "MERGING BACK TO MAIN ROAD";
+    }
+    return null;
+  }
+
   render(ctx, width, height, time, glowEnabled) {
     const roadHalfW = this.#getRoadHalfWidth(width);
     const shakeX = this.camera.shake > 0 ? (Math.random() - 0.5) * this.camera.shake : 0;
@@ -2080,6 +2215,7 @@ class RacingScene {
 
     // 2. Detailed Scrolling Top-Down Road & Curbs
     this.#drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled);
+    this.#drawSideRoute(ctx, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
 
     // 3. Animated Roadside Scenery
     this.#drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled);
@@ -2199,6 +2335,72 @@ class RacingScene {
         ctx.fillRect(roadCenterX + lx - dashW * 0.5, y, dashW, 42);
       }
     }
+    ctx.restore();
+  }
+
+  #drawSideRoute(ctx, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled) {
+    const sr = this.sideRoute;
+    if (!sr.active) return;
+
+    const step = 24;
+    const points = [];
+    for (let screenY = -step; screenY <= height + step; screenY += step) {
+      const dist = this.player.distancePx + (carScreenY - screenY);
+      const { extra } = this.#getSideRouteExtraAt(dist);
+      if (extra > 1) {
+        points.push({ screenY, extra, dist });
+      }
+    }
+    if (points.length < 2) return;
+
+    const side = sr.side;
+    ctx.save();
+
+    // Branching asphalt strip
+    ctx.fillStyle = "#142038";
+    ctx.beginPath();
+    ctx.moveTo(roadCenterX + side * roadHalfW, points[0].screenY);
+    for (const pt of points) {
+      ctx.lineTo(roadCenterX + side * (roadHalfW + pt.extra), pt.screenY);
+    }
+    for (let i = points.length - 1; i >= 0; i--) {
+      ctx.lineTo(roadCenterX + side * roadHalfW, points[i].screenY);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing neon cyan outer curb
+    ctx.strokeStyle = "#00f0ff";
+    ctx.lineWidth = 3.5;
+    if (glowEnabled) {
+      ctx.shadowColor = "#00f0ff";
+      ctx.shadowBlur = 14;
+    }
+    ctx.beginPath();
+    points.forEach((pt, idx) => {
+      const x = roadCenterX + side * (roadHalfW + pt.extra);
+      if (idx === 0) ctx.moveTo(x, pt.screenY);
+      else ctx.lineTo(x, pt.screenY);
+    });
+    ctx.stroke();
+
+    // Animated chevron arrows inside the shortcut lane
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.72)";
+    ctx.lineWidth = 2.5;
+    for (const pt of points) {
+      if (pt.extra > sr.width * 0.45 && Math.floor(pt.dist / 120) % 2 === 0 && pt.dist % 120 < step) {
+        const cx = roadCenterX + side * (roadHalfW + pt.extra * 0.5);
+        const pulse = 0.5 + 0.5 * Math.sin(time * 6 - pt.dist * 0.02);
+        ctx.globalAlpha = 0.35 + 0.55 * pulse;
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, pt.screenY + 8);
+        ctx.lineTo(cx, pt.screenY - 6);
+        ctx.lineTo(cx + 10, pt.screenY + 8);
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
   }
 
@@ -3266,6 +3468,14 @@ class FuelRushApp {
       document.querySelectorAll("#race-lives .life-pip").forEach((pip, idx) => {
         pip.classList.toggle("is-active", idx < this.racingScene.player.lives);
       });
+
+      const routeEl = document.getElementById("route-indicator");
+      const routeTextEl = document.getElementById("route-indicator-text");
+      const routeMsg = this.racingScene.getRouteStatusText();
+      if (routeEl && routeTextEl) {
+        routeEl.hidden = !routeMsg;
+        if (routeMsg) routeTextEl.textContent = routeMsg;
+      }
     } else {
       const activeCar = CAR_ROSTER[this.state.browsingCarIndex];
       this.garageScene.update(dt);
