@@ -119,7 +119,7 @@
           <span class="telemetry-sep" aria-hidden="true">/</span>
           <span class="telemetry-item">DPR: <strong id="canvas-dpr">1.0</strong></span>
           <span class="telemetry-sep" aria-hidden="true">/</span>
-          <span class="telemetry-item">BUILD: <strong>v0.4.0-worlds</strong></span>
+          <span class="telemetry-item">BUILD: <strong>v0.5.0-racing</strong></span>
         </div>
       </footer>
     </div>
@@ -253,6 +253,47 @@
               <span class="select-btn-text">PLAY</span>
               <span class="select-btn-sub">START RACE</span>
             </button>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Phase 5: Core 2D Top-Down Racing HUD -->
+    <section id="race-overlay" class="screen-layer race-overlay" aria-label="Racing HUD" hidden>
+      <header class="race-top">
+        <button type="button" id="btn-race-exit" class="garage-back-btn">
+          <span aria-hidden="true">&lsaquo;</span>
+          <span>EXIT RACE</span>
+        </button>
+
+        <div class="race-circuit-pill">
+          <span id="race-world-label" class="race-world-label">NEON METROPOLIS</span>
+          <strong id="race-level-label" class="race-level-label">LVL 01 // MIDNIGHT EXPRESS</strong>
+        </div>
+
+        <div class="hud-badge race-car-pill">
+          <span id="race-car-label">APEX VORTEX</span>
+        </div>
+      </header>
+
+      <div class="race-controls-hint" id="race-controls-hint">
+        <span>STEER: &larr; &rarr; / A D &bull; ACCEL: &uarr; / W &bull; BRAKE: &darr; / S</span>
+      </div>
+
+      <footer class="race-bottom">
+        <div class="race-touch-controls" aria-label="Touch Steering">
+          <button type="button" id="touch-left" class="touch-steer-btn" aria-label="Steer Left">&lsaquo;</button>
+          <button type="button" id="touch-right" class="touch-steer-btn" aria-label="Steer Right">&rsaquo;</button>
+        </div>
+
+        <div class="race-telemetry-cluster">
+          <div class="race-gauge">
+            <span class="gauge-label">DISTANCE</span>
+            <strong id="race-distance" class="gauge-value">0.00 KM</strong>
+          </div>
+          <div class="race-gauge race-gauge--speed">
+            <span class="gauge-label">SPEED</span>
+            <strong id="race-speed" class="gauge-value">0 <small>KM/H</small></strong>
           </div>
         </div>
       </footer>

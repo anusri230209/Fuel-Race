@@ -300,6 +300,23 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.38);
   }
+
+  playBump() {
+    const ctx = this.#ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(135, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.12);
+    gain.gain.setValueAtTime(0.075, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
 }
 
 /**
@@ -1424,7 +1441,570 @@ class WorldBackgroundRenderer {
 }
 
 /**
- * Main application coordinator for Phase 2, Phase 3 & Phase 4.
+ * Phase 5: Core 2D Top-Down Racing Environment.
+ * Features detailed scrolling road, smooth player car physics, animated roadside scenery,
+ * road boundary collision detection with sparks, and smooth camera follow.
+ */
+class RacingScene {
+  constructor(soundEngine) {
+    this.sound = soundEngine;
+    this.car = CAR_ROSTER[0];
+    this.world = WORLD_DATA[0];
+    this.level = WORLD_DATA[0].levels[0];
+
+    this.player = {
+      x: 0, // Lateral offset from road center (px)
+      vx: 0,
+      angle: 0,
+      speed: 260, // Forward px/sec
+      distancePx: 0,
+      width: 44,
+      height: 82,
+    };
+
+    this.camera = {
+      x: 0,
+      y: 0,
+      shake: 0,
+    };
+
+    this.input = {
+      left: false,
+      right: false,
+      up: false,
+      down: false,
+    };
+
+    this.scenery = [];
+    this.sparks = [];
+    this.exhaust = [];
+    this.windLines = [];
+    this.bumpCooldown = 0;
+
+    this.#initScenery();
+    this.#initWindLines();
+  }
+
+  reset(car, world, level) {
+    this.car = car || CAR_ROSTER[0];
+    this.world = world || WORLD_DATA[0];
+    this.level = level || WORLD_DATA[0].levels[0];
+
+    this.player.x = 0;
+    this.player.vx = 0;
+    this.player.angle = 0;
+    this.player.speed = 240;
+    this.player.distancePx = 0;
+
+    this.camera.x = 0;
+    this.camera.y = 0;
+    this.camera.shake = 0;
+
+    this.sparks = [];
+    this.exhaust = [];
+    this.bumpCooldown = 0;
+    this.#initScenery();
+  }
+
+  #initScenery() {
+    this.scenery = [];
+    for (let i = 0; i < 28; i++) {
+      this.scenery.push({
+        side: i % 2 === 0 ? -1 : 1,
+        laneOffset: 48 + Math.random() * 190,
+        yOffset: i * 95 + Math.random() * 40,
+        kind: i % 3,
+        scale: 0.8 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  #initWindLines() {
+    this.windLines = Array.from({ length: 22 }, () => ({
+      x: (Math.random() - 0.5) * 1200,
+      y: Math.random() * 1000,
+      len: 28 + Math.random() * 55,
+      alpha: 0.12 + Math.random() * 0.25,
+    }));
+  }
+
+  update(dt, width, height) {
+    const roadHalfW = this.#getRoadHalfWidth(width);
+    const maxSpeed = 520 + (this.car.stats.speed / 100) * 280;
+    const cruiseSpeed = 340;
+    const accelRate = 240 + (this.car.stats.accel / 100) * 160;
+    const steerAccel = 1650 + (this.car.stats.handling / 100) * 850;
+    const maxSteerSpeed = 360 + (this.car.stats.handling / 100) * 120;
+
+    // 1. Forward Speed (smooth arcade auto-cruise + throttle/brake)
+    if (this.input.up) {
+      this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
+    } else if (this.input.down) {
+      this.player.speed = Math.max(110, this.player.speed - 480 * dt);
+    } else {
+      // Gently gravitate toward cruise speed
+      if (this.player.speed < cruiseSpeed) {
+        this.player.speed = Math.min(cruiseSpeed, this.player.speed + 180 * dt);
+      } else {
+        this.player.speed = Math.max(cruiseSpeed, this.player.speed - 95 * dt);
+      }
+    }
+
+    // 2. Smooth Lateral Steering
+    const steerDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    if (steerDir !== 0) {
+      this.player.vx += steerDir * steerAccel * dt;
+      this.player.vx = Math.max(-maxSteerSpeed, Math.min(maxSteerSpeed, this.player.vx));
+    } else {
+      // Smooth lateral damping
+      this.player.vx *= Math.pow(0.0018, dt);
+      if (Math.abs(this.player.vx) < 2) this.player.vx = 0;
+    }
+
+    this.player.x += this.player.vx * dt;
+    this.player.distancePx += this.player.speed * dt;
+    this.camera.y = this.player.distancePx;
+
+    // Subtle steering tilt
+    const targetAngle = Math.max(-0.26, Math.min(0.26, this.player.vx / 540));
+    this.player.angle += (targetAngle - this.player.angle) * Math.min(1, dt * 14);
+
+    // 3. Road Boundary Collision Detection
+    const limitX = roadHalfW - this.player.width * 0.56;
+    if (this.bumpCooldown > 0) this.bumpCooldown -= dt;
+
+    if (this.player.x < -limitX) {
+      this.player.x = -limitX;
+      this.#handleBoundaryHit(-1, Math.abs(this.player.vx));
+      this.player.vx = Math.abs(this.player.vx) * 0.45 + 65;
+    } else if (this.player.x > limitX) {
+      this.player.x = limitX;
+      this.#handleBoundaryHit(1, Math.abs(this.player.vx));
+      this.player.vx = -(Math.abs(this.player.vx) * 0.45 + 65);
+    }
+
+    // 4. Smooth Camera Follow (horizontal tracking + impact shake)
+    const targetCamX = this.player.x * 0.34;
+    this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * 8);
+    if (this.camera.shake > 0) {
+      this.camera.shake = Math.max(0, this.camera.shake - dt * 28);
+    }
+
+    // 5. Update Scenery Wrapping
+    const wrapSpan = Math.max(height + 400, 1400);
+    for (const item of this.scenery) {
+      item.yOffset += this.player.speed * dt;
+      if (item.yOffset > wrapSpan) {
+        item.yOffset -= wrapSpan;
+        item.laneOffset = 48 + Math.random() * 190;
+      }
+    }
+
+    // 6. Update Exhaust & Collision Sparks
+    if (Math.random() < dt * (20 + this.player.speed * 0.04)) {
+      const side = Math.random() > 0.5 ? 1 : -1;
+      this.exhaust.push({
+        x: this.player.x + side * 10,
+        y: 38,
+        vx: (Math.random() - 0.5) * 18,
+        vy: 140 + this.player.speed * 0.25,
+        life: 1,
+        size: 2 + Math.random() * 2.5,
+      });
+    }
+
+    for (let i = this.exhaust.length - 1; i >= 0; i--) {
+      const p = this.exhaust[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt * 3.2;
+      if (p.life <= 0) this.exhaust.splice(i, 1);
+    }
+
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt * 2.8;
+      if (s.life <= 0) this.sparks.splice(i, 1);
+    }
+
+    for (const w of this.windLines) {
+      w.y += (this.player.speed * 1.45) * dt;
+      if (w.y > height + 80) {
+        w.y = -80;
+        w.x = (Math.random() - 0.5) * width * 1.1;
+      }
+    }
+  }
+
+  #handleBoundaryHit(side, impactSpeed) {
+    if (this.bumpCooldown <= 0 && impactSpeed > 30) {
+      this.sound.playBump();
+      this.bumpCooldown = 0.18;
+      this.camera.shake = Math.min(10, 4 + impactSpeed * 0.02);
+      this.player.speed = Math.max(150, this.player.speed * 0.86);
+
+      for (let i = 0; i < 12; i++) {
+        this.sparks.push({
+          x: this.player.x + side * (this.player.width * 0.5),
+          y: (Math.random() - 0.5) * 30,
+          vx: -side * (60 + Math.random() * 140),
+          vy: 40 + Math.random() * 160,
+          life: 1,
+        });
+      }
+    }
+  }
+
+  #getRoadHalfWidth(width) {
+    return Math.min(width * 0.34, 245);
+  }
+
+  render(ctx, width, height, time, glowEnabled) {
+    const roadHalfW = this.#getRoadHalfWidth(width);
+    const shakeX = this.camera.shake > 0 ? (Math.random() - 0.5) * this.camera.shake : 0;
+    const shakeY = this.camera.shake > 0 ? (Math.random() - 0.5) * this.camera.shake : 0;
+
+    const roadCenterX = width * 0.5 - this.camera.x + shakeX;
+    const carScreenY = height * 0.74 + shakeY;
+
+    // 1. Colorful World Ground Terrain
+    this.#drawTerrain(ctx, width, height, roadCenterX, roadHalfW);
+
+    // 2. Detailed Scrolling Top-Down Road & Curbs
+    this.#drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled);
+
+    // 3. Animated Roadside Scenery
+    this.#drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled);
+
+    // 4. Exhaust & Collision Sparks (in road-relative coordinates)
+    ctx.save();
+    ctx.translate(roadCenterX, carScreenY);
+    this.#drawParticles(ctx, glowEnabled);
+
+    // 5. Player Car (Top-Down)
+    this.#drawTopDownCar(ctx, glowEnabled);
+    ctx.restore();
+
+    // 6. High-Speed Wind Streaks
+    if (this.player.speed > 380) {
+      ctx.save();
+      const speedAlpha = Math.min(1, (this.player.speed - 380) / 360);
+      ctx.strokeStyle = this.world.accent;
+      for (const w of this.windLines) {
+        ctx.globalAlpha = w.alpha * speedAlpha;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(width * 0.5 + w.x, w.y);
+        ctx.lineTo(width * 0.5 + w.x, w.y + w.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  #drawTerrain(ctx, width, height, roadCenterX, roadHalfW) {
+    const { theme, accent } = this.world;
+    const bgMap = {
+      metropolis: "#060b16",
+      canyon: "#24110b",
+      glacier: "#0a1c2e",
+      volcanic: "#160609",
+    };
+    ctx.fillStyle = bgMap[theme] || "#060b16";
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle scrolling terrain grid lines
+    const gridSpacing = 90;
+    const offsetY = this.camera.y % gridSpacing;
+    ctx.save();
+    ctx.strokeStyle = `${accent}14`;
+    ctx.lineWidth = 1;
+    for (let y = offsetY - gridSpacing; y < height + gridSpacing; y += gridSpacing) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Shoulder dirt/apron flanking the road
+    const apronW = 26;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.fillRect(roadCenterX - roadHalfW - apronW, 0, apronW, height);
+    ctx.fillRect(roadCenterX + roadHalfW, 0, apronW, height);
+  }
+
+  #drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled) {
+    const { accent } = this.world;
+
+    // Asphalt surface
+    const roadGrad = ctx.createLinearGradient(roadCenterX - roadHalfW, 0, roadCenterX + roadHalfW, 0);
+    roadGrad.addColorStop(0, "#101624");
+    roadGrad.addColorStop(0.5, "#182136");
+    roadGrad.addColorStop(1, "#101624");
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(roadCenterX - roadHalfW, 0, roadHalfW * 2, height);
+
+    // Alternating Neon Rumble Curbs on Left & Right Boundaries
+    const curbH = 44;
+    const curbOffset = this.camera.y % (curbH * 2);
+    const curbW = 11;
+
+    for (let y = curbOffset - curbH * 2; y < height + curbH; y += curbH) {
+      const idx = Math.floor((y - curbOffset) / curbH);
+      const isAlt = Math.abs(idx) % 2 === 0;
+      ctx.fillStyle = isAlt ? accent : "#f4f7ff";
+      ctx.fillRect(roadCenterX - roadHalfW, y, curbW, curbH - 1);
+      ctx.fillRect(roadCenterX + roadHalfW - curbW, y, curbW, curbH - 1);
+    }
+
+    // Glowing boundary edge lines
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.5;
+    if (glowEnabled) {
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 12;
+    }
+    ctx.beginPath();
+    ctx.moveTo(roadCenterX - roadHalfW, 0);
+    ctx.lineTo(roadCenterX - roadHalfW, height);
+    ctx.moveTo(roadCenterX + roadHalfW, 0);
+    ctx.lineTo(roadCenterX + roadHalfW, height);
+    ctx.stroke();
+    ctx.restore();
+
+    // 4-Lane Dashed Dividers
+    const dashStep = 84;
+    const dashOffset = this.camera.y % dashStep;
+    const laneOffsets = [-roadHalfW * 0.5, 0, roadHalfW * 0.5];
+
+    ctx.save();
+    for (const lx of laneOffsets) {
+      const isCenter = lx === 0;
+      ctx.fillStyle = isCenter ? "rgba(255, 184, 0, 0.72)" : "rgba(255, 255, 255, 0.28)";
+      const dashW = isCenter ? 5 : 3;
+      for (let y = dashOffset - dashStep; y < height + dashStep; y += dashStep) {
+        ctx.fillRect(roadCenterX + lx - dashW * 0.5, y, dashW, 42);
+      }
+    }
+    ctx.restore();
+  }
+
+  #drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled) {
+    const { theme, accent } = this.world;
+
+    for (const item of this.scenery) {
+      const x = roadCenterX + item.side * (roadHalfW + item.laneOffset);
+      const y = item.yOffset - 120;
+      const s = item.scale;
+      const pulse = 0.7 + 0.3 * Math.sin(time * 3 + item.phase);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+
+      if (theme === "metropolis") {
+        // Neon streetlamp / cyber tower
+        ctx.fillStyle = "#0e172c";
+        ctx.fillRect(-14, -14, 28, 28);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2;
+        if (glowEnabled) {
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 14 * pulse;
+        }
+        ctx.strokeRect(-14, -14, 28, 28);
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (theme === "canyon") {
+        // Desert rock or cactus
+        if (item.kind === 0) {
+          ctx.fillStyle = "#5c2b1b";
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#8a4126";
+          ctx.beginPath();
+          ctx.arc(-4, -4, 10, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = "#2b9e56";
+          ctx.beginPath();
+          ctx.arc(0, 0, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(-15, -3, 30, 6);
+        }
+      } else if (theme === "glacier") {
+        // Frosted pine or glowing ice crystal
+        if (item.kind === 0) {
+          ctx.fillStyle = "#165070";
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#d9f7ff";
+          ctx.beginPath();
+          ctx.arc(0, 0, 9, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = accent;
+          if (glowEnabled) {
+            ctx.shadowColor = accent;
+            ctx.shadowBlur = 12 * pulse;
+          }
+          ctx.beginPath();
+          ctx.moveTo(0, -14);
+          ctx.lineTo(11, 0);
+          ctx.lineTo(0, 14);
+          ctx.lineTo(-11, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else {
+        // Volcanic obsidian spire & glowing magma vent
+        ctx.fillStyle = "#1f090e";
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = accent;
+        if (glowEnabled) {
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 16 * pulse;
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 7 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  #drawParticles(ctx, glowEnabled) {
+    ctx.save();
+    for (const p of this.exhaust) {
+      ctx.globalAlpha = Math.max(0, p.life * 0.85);
+      ctx.fillStyle = this.car.colors.exhaust;
+      if (glowEnabled) {
+        ctx.shadowColor = this.car.colors.exhaust;
+        ctx.shadowBlur = 8;
+      }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const s of this.sparks) {
+      ctx.globalAlpha = Math.max(0, s.life);
+      ctx.fillStyle = "#ffe57f";
+      if (glowEnabled) {
+        ctx.shadowColor = "#ffb800";
+        ctx.shadowBlur = 10;
+      }
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  #drawTopDownCar(ctx, glowEnabled) {
+    const w = this.player.width;
+    const h = this.player.height;
+    const c = this.car.colors;
+
+    ctx.save();
+    ctx.translate(this.player.x, 0);
+    ctx.rotate(this.player.angle);
+
+    // 1. Headlight Cones
+    for (const side of [-1, 1]) {
+      const hx = side * w * 0.3;
+      const beam = ctx.createLinearGradient(hx, -h * 0.48, hx, -h * 2.2);
+      beam.addColorStop(0, "rgba(220, 250, 255, 0.34)");
+      beam.addColorStop(1, "rgba(220, 250, 255, 0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(hx - 4, -h * 0.48);
+      ctx.lineTo(hx + 4, -h * 0.48);
+      ctx.lineTo(hx + 24, -h * 2.2);
+      ctx.lineTo(hx - 24, -h * 2.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 2. Underglow & Shadow
+    if (glowEnabled) {
+      ctx.shadowColor = c.accent;
+      ctx.shadowBlur = 20;
+    }
+    ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+    ctx.fillRect(-w * 0.52, -h * 0.46, w * 1.04, h * 0.94);
+    ctx.shadowBlur = 0;
+
+    // 3. Wheels
+    ctx.fillStyle = "#07090f";
+    for (const wy of [-h * 0.34, h * 0.16]) {
+      ctx.fillRect(-w * 0.56, wy, 7, 16);
+      ctx.fillRect(w * 0.56 - 7, wy, 7, 16);
+    }
+
+    // 4. Car Body
+    const bodyGrad = ctx.createLinearGradient(0, -h * 0.5, 0, h * 0.5);
+    bodyGrad.addColorStop(0, c.bodyTop);
+    bodyGrad.addColorStop(0.5, c.bodyMid);
+    bodyGrad.addColorStop(1, c.bodyDark);
+    ctx.fillStyle = bodyGrad;
+
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.36, -h * 0.48);
+    ctx.lineTo(w * 0.36, -h * 0.48);
+    ctx.lineTo(w * 0.48, -h * 0.18);
+    ctx.lineTo(w * 0.48, h * 0.42);
+    ctx.lineTo(w * 0.36, h * 0.48);
+    ctx.lineTo(-w * 0.36, h * 0.48);
+    ctx.lineTo(-w * 0.48, h * 0.42);
+    ctx.lineTo(-w * 0.48, -h * 0.18);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = c.accent;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 5. Racing Stripe
+    ctx.fillStyle = c.stripeA;
+    ctx.fillRect(-4, -h * 0.46, 8, h * 0.9);
+
+    // 6. Cockpit Windshield & Roof
+    ctx.fillStyle = "#091326";
+    ctx.fillRect(-w * 0.28, -h * 0.18, w * 0.56, h * 0.38);
+    ctx.fillStyle = "rgba(180, 245, 255, 0.22)";
+    ctx.fillRect(-w * 0.22, -h * 0.15, w * 0.44, h * 0.12);
+
+    // 7. Rear Spoiler & LED Taillights
+    ctx.fillStyle = "#0c111f";
+    ctx.fillRect(-w * 0.46, h * 0.36, w * 0.92, 7);
+
+    ctx.fillStyle = c.taillight;
+    if (glowEnabled) {
+      ctx.shadowColor = c.taillight;
+      ctx.shadowBlur = 12;
+    }
+    ctx.fillRect(-w * 0.4, h * 0.44, w * 0.25, 4);
+    ctx.fillRect(w * 0.15, h * 0.44, w * 0.25, 4);
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Main application coordinator for Phase 2, Phase 3, Phase 4 & Phase 5.
  */
 class FuelRushApp {
   constructor() {
@@ -1433,11 +2013,13 @@ class FuelRushApp {
     this.roadScene = new NeonRoadScene();
     this.garageScene = new GarageScene();
     this.worldBgRenderer = new WorldBackgroundRenderer();
+    this.racingScene = new RacingScene(this.sound);
     this.carRenderer = new HeroCarRenderer();
 
     this.menuOverlay = document.getElementById("ui-overlay");
     this.garageOverlay = document.getElementById("garage-overlay");
     this.levelOverlay = document.getElementById("level-overlay");
+    this.raceOverlay = document.getElementById("race-overlay");
     this.resolutionEl = document.getElementById(CONFIG.resolutionLabelId);
     this.dprEl = document.getElementById(CONFIG.dprLabelId);
     this.fpsEl = document.getElementById(CONFIG.fpsLabelId);
@@ -1629,10 +2211,34 @@ class FuelRushApp {
         world,
         level,
       };
-      this.#showToast(`LAUNCHING ${world.name} // ${level.name} (${this.state.selectedCar.name})`);
+      this.#startRace(this.state.selectedCar, world, level);
     });
 
-    // Keyboard navigation in Garage
+    // Racing HUD Exit & Touch Controls
+    document.getElementById("btn-race-exit")?.addEventListener("click", () => {
+      this.sound.playClick();
+      this.#setScreen("levels");
+    });
+
+    const bindTouchSteer = (btnId, key) => {
+      const el = document.getElementById(btnId);
+      if (!el) return;
+      const setOn = (e) => {
+        e.preventDefault();
+        this.racingScene.input[key] = true;
+      };
+      const setOff = () => {
+        this.racingScene.input[key] = false;
+      };
+      el.addEventListener("pointerdown", setOn);
+      el.addEventListener("pointerup", setOff);
+      el.addEventListener("pointerleave", setOff);
+      el.addEventListener("pointercancel", setOff);
+    };
+    bindTouchSteer("touch-left", "left");
+    bindTouchSteer("touch-right", "right");
+
+    // Keyboard navigation & Racing controls
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         this.#closeModals();
@@ -1644,7 +2250,21 @@ class FuelRushApp {
           const nextIdx = (this.state.browsingCarIndex + 1) % CAR_ROSTER.length;
           this.#switchCarTo(nextIdx, 1);
         }
+      } else if (this.state.screen === "race") {
+        const k = e.key.toLowerCase();
+        if (e.key === "ArrowLeft" || k === "a") this.racingScene.input.left = true;
+        if (e.key === "ArrowRight" || k === "d") this.racingScene.input.right = true;
+        if (e.key === "ArrowUp" || k === "w") this.racingScene.input.up = true;
+        if (e.key === "ArrowDown" || k === "s") this.racingScene.input.down = true;
       }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (e.key === "ArrowLeft" || k === "a") this.racingScene.input.left = false;
+      if (e.key === "ArrowRight" || k === "d") this.racingScene.input.right = false;
+      if (e.key === "ArrowUp" || k === "w") this.racingScene.input.up = false;
+      if (e.key === "ArrowDown" || k === "s") this.racingScene.input.down = false;
     });
 
     // Modal close triggers
@@ -1705,6 +2325,29 @@ class FuelRushApp {
     if (this.menuOverlay) this.menuOverlay.hidden = screen !== "menu";
     if (this.garageOverlay) this.garageOverlay.hidden = screen !== "garage";
     if (this.levelOverlay) this.levelOverlay.hidden = screen !== "levels";
+    if (this.raceOverlay) this.raceOverlay.hidden = screen !== "race";
+  }
+
+  #startRace(car, world, level) {
+    this.racingScene.reset(car, world, level);
+    if (this.raceOverlay) {
+      this.raceOverlay.style.setProperty("--race-accent", world.accent);
+      this.raceOverlay.style.setProperty("--race-glow", world.glow);
+    }
+    const worldEl = document.getElementById("race-world-label");
+    const levelEl = document.getElementById("race-level-label");
+    const carEl = document.getElementById("race-car-label");
+    if (worldEl) worldEl.textContent = world.name;
+    if (levelEl) levelEl.textContent = `LVL ${String(level.id).padStart(2, "0")} // ${level.name}`;
+    if (carEl) carEl.textContent = car.name;
+
+    const hintEl = document.getElementById("race-controls-hint");
+    if (hintEl) {
+      hintEl.classList.remove("is-faded");
+      setTimeout(() => hintEl.classList.add("is-faded"), 4200);
+    }
+
+    this.#setScreen("race");
   }
 
   #findLevelById(levelId) {
@@ -1944,6 +2587,20 @@ class FuelRushApp {
       const activeWorld = WORLD_DATA[this.state.activeWorldIndex];
       this.worldBgRenderer.update(dt, activeWorld.theme);
       this.worldBgRenderer.render(ctx, width, height, elapsedSec, activeWorld, this.state.glowEnabled);
+    } else if (this.state.screen === "race") {
+      this.racingScene.update(dt, width, height);
+      this.racingScene.render(ctx, width, height, elapsedSec, this.state.glowEnabled);
+
+      const speedEl = document.getElementById("race-speed");
+      const distEl = document.getElementById("race-distance");
+      if (speedEl) {
+        const kmh = Math.round(this.racingScene.player.speed * 0.42);
+        speedEl.innerHTML = `${kmh} <small>KM/H</small>`;
+      }
+      if (distEl) {
+        const km = (this.racingScene.player.distancePx / 3200).toFixed(2);
+        distEl.textContent = `${km} KM`;
+      }
     } else {
       const activeCar = CAR_ROSTER[this.state.browsingCarIndex];
       this.garageScene.update(dt);
