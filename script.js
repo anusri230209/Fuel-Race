@@ -1622,7 +1622,7 @@ const LEVEL_CONFIGS = Object.freeze({
   17: { widthFrac: 0.24, maxHalfW: 176, lanes: [-0.56, 0, 0.56],                pool: [0, 3, 9, 10],    maxActive: 4, spawnMin: 0.92, spawnRand: 0.45, speedMult: 1.12, fuelPattern: "center",      challenge: "NARROW SKYWAY" },
   18: { widthFrac: 0.28, maxHalfW: 205, lanes: [-0.64, 0, 0.64],                pool: [1, 5, 6, 8, 11], maxActive: 5, spawnMin: 0.82, spawnRand: 0.42, speedMult: 1.08, fuelPattern: "leftBias",    challenge: "CRUMBLING PATHS" },
   19: { widthFrac: 0.31, maxHalfW: 224, lanes: [-0.70, -0.23, 0.23, 0.70],    pool: [3, 8, 9, 10, 11],maxActive: 5, spawnMin: 0.74, spawnRand: 0.38, speedMult: 1.22, fuelPattern: "rightBias",   challenge: "MULTI-HAZARD RUN" },
-  20: { widthFrac: 0.32, maxHalfW: 232, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 8, 9, 10, 11], maxActive: 6, spawnMin: 0.7, spawnRand: 0.36, speedMult: 1.28, fuelPattern: "slalom",  challenge: "ULTIMATE GAUNTLET" },
+  20: { widthFrac: 0.31, maxHalfW: 226, lanes: [-0.72, -0.24, 0.24, 0.72],    pool: [1, 3, 8, 9, 10, 11], maxActive: 6, spawnMin: 0.56, spawnRand: 0.30, speedMult: 1.32, fuelPattern: "slalom",  challenge: "ULTIMATE GAUNTLET • LOW FUEL" },
 });
 
 const EXTREME_LEVEL_THEMES = Object.freeze({
@@ -1737,13 +1737,14 @@ const EXTREME_LEVEL_THEMES = Object.freeze({
     bg: "#070414",
     band: "#14092e",
     road: "#0e1226",
-    curb: "#00f0ff",
+    curb: "#d4a853",
     effects: "ultimate",
+    curved: true,
     speedBonus: 180,
-    pool: [1, 3, 8, 9],
-    shortcutFuel: 40,
-    shortcutPts: 650,
-    finishLabel: "ULTIMATE CHAMPION!",
+    pool: [1, 3, 8, 9, 10, 11],
+    shortcutFuel: 45,
+    shortcutPts: 700,
+    finishLabel: "GRAND FINALE",
   },
 });
 
@@ -1907,7 +1908,7 @@ class RacingScene {
     this.player.driftIntensity = 0;
     this.player.speed = 240;
     this.player.distancePx = 0;
-    this.player.fuel = this.level.id === 5 ? 60 : 80;
+    this.player.fuel = this.level.id === 20 ? 50 : this.level.id === 5 ? 60 : 80;
     this.player.nitro = 100;
     this.player.nitroActive = false;
     this.player.nitroIntensity = 0;
@@ -1994,10 +1995,11 @@ class RacingScene {
     const isLevel1 = this.level.id === 1;
     const isLevel2 = this.level.id === 2;
     const isLevel3 = this.level.id === 3;
-    const isDangerousShortcut = this.level.id === 10 || this.level.id === 15;
-    this.sideRoute.width = isLevel1 ? 146 : isDangerousShortcut ? 112 : isLevel3 ? 136 : 132;
-    this.sideRoute.straightLen = isLevel1 ? 1450 : isLevel3 ? 1750 : 1850;
-    this.sideRoute.startDist = isLevel1 ? 1400 : isLevel2 ? 1250 : isLevel3 ? 950 : 1800;
+    const isLevel20 = this.level.id === 20;
+    const isDangerousShortcut = this.level.id === 10 || this.level.id === 15 || isLevel20;
+    this.sideRoute.width = isLevel1 ? 146 : isLevel20 ? 108 : isDangerousShortcut ? 112 : isLevel3 ? 136 : 132;
+    this.sideRoute.straightLen = isLevel1 ? 1450 : isLevel3 ? 1750 : isLevel20 ? 1650 : 1850;
+    this.sideRoute.startDist = isLevel1 ? 1400 : isLevel2 ? 1250 : isLevel3 ? 950 : isLevel20 ? 850 : 1800;
     this.sideRoute.nextRouteDist = this.sideRoute.startDist;
     this.clearInput();
     this.#initScenery();
@@ -2321,7 +2323,7 @@ class RacingScene {
     // 7. Fuel Consumption & Spawning / Magnetic Pickup (paused once finished)
     if (!this.finished) {
       this.raceTime += dt;
-      const drainMult = this.level.id === 5 ? 1.28 : 1;
+      const drainMult = this.level.id === 20 ? 1.4 : this.level.id === 5 ? 1.28 : 1;
       const drainRate = (2.0 + (this.player.speed / 720) * 2.2) * drainMult;
       this.player.fuel = Math.max(0, this.player.fuel - drainRate * dt);
     }
@@ -2331,13 +2333,15 @@ class RacingScene {
     if (this.fuelSpawnTimer <= 0) {
       this.#spawnFuelCanister(roadHalfW, height);
       this.fuelSpawnTimer =
-        this.level.id === 5
-          ? 1.55 + Math.random() * 0.75
-          : this.level.id === 15
-            ? 1.45 + Math.random() * 0.75
-            : this.level.id === 2
-              ? 1.35 + Math.random() * 0.75
-              : 0.95 + Math.random() * 0.75;
+        this.level.id === 20
+          ? 1.85 + Math.random() * 0.8
+          : this.level.id === 5
+            ? 1.55 + Math.random() * 0.75
+            : this.level.id === 15
+              ? 1.45 + Math.random() * 0.75
+              : this.level.id === 2
+                ? 1.35 + Math.random() * 0.75
+                : 0.95 + Math.random() * 0.75;
     }
 
     const magnetRadius = 148;
@@ -2415,18 +2419,27 @@ class RacingScene {
       this.player.nitroActive = false;
       this.sound.playVictory();
       if (this.level.id === 20) {
-        // Grand Finale celebration firework burst!
-        for (let i = 0; i < 40; i++) {
-          const ang = (Math.PI * 2 * i) / 40;
-          const spd = 120 + Math.random() * 240;
+        // Grand Finale celebration firework burst & shockwave rings!
+        for (let r = 0; r < 3; r++) {
+          this.pickupRings.push({
+            x: this.player.x,
+            y: -10,
+            radius: 18 + r * 24,
+            color: r === 0 ? "#d4a853" : r === 1 ? "#5ca8e6" : "#ffffff",
+            life: 1.5,
+          });
+        }
+        for (let i = 0; i < 60; i++) {
+          const ang = (Math.PI * 2 * i) / 60;
+          const spd = 110 + Math.random() * 260;
           this.pickupBursts.push({
             x: this.player.x,
             y: -20,
             vx: Math.cos(ang) * spd,
             vy: Math.sin(ang) * spd,
-            color: i % 3 === 0 ? "#ffb800" : i % 2 === 0 ? "#00f0ff" : "#ff2aa5",
+            color: i % 3 === 0 ? "#d4a853" : i % 2 === 0 ? "#5ca8e6" : "#ffffff",
             size: 3.5 + Math.random() * 3,
-            life: 1.4,
+            life: 1.6,
           });
         }
       }
@@ -2954,7 +2967,7 @@ class RacingScene {
 
     if (!sr.active && d >= sr.nextRouteDist - height) {
       sr.active = true;
-      sr.side = this.level.id === 3 ? -sr.side : Math.random() > 0.5 ? 1 : -1;
+      sr.side = this.level.id === 3 || this.level.id === 20 ? -sr.side : Math.random() > 0.5 ? 1 : -1;
       sr.startDist = sr.nextRouteDist;
       sr.entered = false;
       sr.cleared = false;
@@ -2980,16 +2993,19 @@ class RacingScene {
         });
       }
 
-      // Level 3, Level 10 & Level 15: Add dangerous shortcut hazards for true risk-vs-reward
-      if (isLevel3 || this.level.id === 10 || this.level.id === 15) {
-        const hazardArch =
-          this.level.id === 10
-            ? TRAFFIC_ARCHETYPES[7]
-            : this.level.id === 15
-              ? TRAFFIC_ARCHETYPES[9]
-              : TRAFFIC_ARCHETYPES[4];
-        for (let b = 0; b < 2; b++) {
-          const bDist = sr.startDist + sr.forkLen + 450 + b * 720;
+      // Level 3, Level 10, Level 15 & Level 20: Add dangerous shortcut hazards for true risk-vs-reward
+      if (isLevel3 || this.level.id === 10 || this.level.id === 15 || this.level.id === 20) {
+        const isFinal = this.level.id === 20;
+        const hazardCount = isFinal ? 3 : 2;
+        for (let b = 0; b < hazardCount; b++) {
+          const hazardArch = isFinal
+            ? TRAFFIC_ARCHETYPES[b % 2 === 0 ? 9 : 10]
+            : this.level.id === 10
+              ? TRAFFIC_ARCHETYPES[7]
+              : this.level.id === 15
+                ? TRAFFIC_ARCHETYPES[9]
+                : TRAFFIC_ARCHETYPES[4];
+          const bDist = sr.startDist + sr.forkLen + 380 + b * (isFinal ? 460 : 720);
           const offset = b % 2 === 0 ? 0.34 : 0.64;
           this.traffic.push({
             x: sr.side * (roadHalfW + sr.width * offset),
@@ -3040,7 +3056,7 @@ class RacingScene {
 
       if (d > sr.startDist + total + height * 0.6) {
         sr.active = false;
-        sr.nextRouteDist = d + (this.level.id === 3 ? 1350 : 3400);
+        sr.nextRouteDist = d + (this.level.id === 3 ? 1350 : this.level.id === 20 ? 1050 : 3400);
       }
     }
   }
