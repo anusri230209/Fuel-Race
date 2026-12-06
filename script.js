@@ -1739,6 +1739,7 @@ class RacingScene {
       angle: 0,
       slipAngle: 0,
       driftIntensity: 0,
+      steerInput: 0,
       speed: 260, // Forward px/sec
       distancePx: 0,
       fuel: 80,
@@ -2070,28 +2071,34 @@ class RacingScene {
       }
     }
 
-    // 2. Realistic Speed-Sensitive Steering & Drifting Physics
+    // 2. Realistic Speed-Sensitive Steering, Momentum & Handbrake Drifting
     const rawSteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    this.player.steerInput += (rawSteer - this.player.steerInput) * (1 - Math.exp(-16 * dt));
     const reverseSign = this.player.speed < -10 ? -1 : 1;
     const steerDir = rawSteer * reverseSign;
     const speedSteerFactor = Math.min(1, 0.38 + Math.abs(this.player.speed) / 380);
+    const handbrakeSliding = this.input.drift && Math.abs(this.player.speed) > 95;
+    if (handbrakeSliding) {
+      // Handbrake scrubs forward speed slightly while freeing rear-end momentum
+      this.player.speed *= Math.pow(0.68, dt);
+    }
     const isDrifting =
       rawSteer !== 0 &&
-      this.player.speed > 260 &&
-      (this.input.drift || (Math.abs(this.player.vx) > 250 && this.player.speed > 430));
+      Math.abs(this.player.speed) > 120 &&
+      (handbrakeSliding || (Math.abs(this.player.vx) > 240 && this.player.speed > 420));
 
-    const targetDrift = isDrifting ? 1 : 0;
+    const targetDrift = isDrifting ? 1 : handbrakeSliding ? 0.55 : 0;
     this.player.driftIntensity += (targetDrift - this.player.driftIntensity) * (1 - Math.exp(-9 * dt));
 
     const isRain = this.level.id === 4;
     const isSnow = this.level.id === 10;
-    const driftBoostSteer = 1 + this.player.driftIntensity * 0.35;
+    const driftBoostSteer = 1 + this.player.driftIntensity * 0.38;
     if (steerDir !== 0) {
       this.player.vx += steerDir * steerAccel * speedSteerFactor * driftBoostSteer * (isRain ? 0.86 : isSnow ? 0.8 : 1) * dt;
-      const cap = maxSteerSpeed * speedSteerFactor * (1 + this.player.driftIntensity * 0.25);
+      const cap = maxSteerSpeed * speedSteerFactor * (1 + this.player.driftIntensity * 0.28);
       this.player.vx = Math.max(-cap, Math.min(cap, this.player.vx));
     } else {
-      const gripDamp = isSnow ? 0.085 : isRain ? 0.048 : this.player.driftIntensity > 0.2 ? 0.015 : 0.0014;
+      const gripDamp = handbrakeSliding ? 0.14 : isSnow ? 0.085 : isRain ? 0.048 : this.player.driftIntensity > 0.2 ? 0.018 : 0.0014;
       this.player.vx *= Math.pow(gripDamp, dt);
       if (Math.abs(this.player.vx) < 2) this.player.vx = 0;
     }
@@ -2109,8 +2116,8 @@ class RacingScene {
     this.player.distancePx += this.player.speed * dt;
     this.camera.y = this.player.distancePx;
 
-    // Car rotation while turning + slip angle during drift
-    const targetSlip = steerDir * this.player.driftIntensity * 0.26;
+    // Car rotation while turning + momentum slip angle during handbrake/drift
+    const targetSlip = steerDir * this.player.driftIntensity * (handbrakeSliding ? 0.36 : 0.26);
     this.player.slipAngle += (targetSlip - this.player.slipAngle) * (1 - Math.exp(-10 * dt));
     const steerTurnAngle = Math.max(-0.24, Math.min(0.24, this.player.vx / 520));
     const targetAngle = steerTurnAngle + this.player.slipAngle;
@@ -3454,11 +3461,11 @@ class RacingScene {
   #drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled) {
     const { accent } = this.world;
 
-    // Asphalt surface with subtle lane tire-wear grooves & aggregate texture
+    // Asphalt surface with worn tire-track grooves & subtle aggregate texture
     const roadGrad = ctx.createLinearGradient(roadCenterX - roadHalfW, 0, roadCenterX + roadHalfW, 0);
-    roadGrad.addColorStop(0, "#12161f");
-    roadGrad.addColorStop(0.5, "#191f2c");
-    roadGrad.addColorStop(1, "#12161f");
+    roadGrad.addColorStop(0, "#1f232b");
+    roadGrad.addColorStop(0.5, "#262b35");
+    roadGrad.addColorStop(1, "#1f232b");
     ctx.fillStyle = roadGrad;
     ctx.fillRect(roadCenterX - roadHalfW, 0, roadHalfW * 2, height);
 
@@ -4046,35 +4053,47 @@ class RacingScene {
 
       if (isCountryside) {
         if (item.kind === 0) {
-          // Lush countryside tree
-          ctx.fillStyle = "#0b2e16";
+          // Lush countryside tree with directional cast shadow
+          ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
           ctx.beginPath();
-          ctx.arc(3, 4, 20, 0, Math.PI * 2);
+          ctx.ellipse(8, 10, 22, 20, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = "#1f7a3d";
+          ctx.fillStyle = "#144725";
           ctx.beginPath();
           ctx.arc(0, 0, 20, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = "#34b35c";
+          ctx.fillStyle = "#226e3b";
           ctx.beginPath();
-          ctx.arc(-4, -4, 11, 0, Math.PI * 2);
+          ctx.arc(-2, -2, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#369452";
+          ctx.beginPath();
+          ctx.arc(-5, -5, 10, 0, Math.PI * 2);
           ctx.fill();
         } else if (item.kind === 1) {
-          // Cozy countryside barn / cabin roof
-          ctx.fillStyle = "#8f2424";
-          ctx.fillRect(-16, -12, 32, 24);
-          ctx.fillStyle = "#e8d5b7";
-          ctx.fillRect(-16, -2, 32, 3);
+          // Countryside barn / cabin roof with cast shadow & ridge
+          ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+          ctx.fillRect(-11, -6, 34, 26);
+          ctx.fillStyle = "#7a2622";
+          ctx.fillRect(-17, -13, 34, 26);
+          ctx.fillStyle = "#96342f";
+          ctx.fillRect(-17, -13, 34, 13);
+          ctx.fillStyle = "#d9c8ae";
+          ctx.fillRect(-17, -1, 34, 2.5);
         } else {
-          // Wildflower patch
-          ctx.fillStyle = "#ffd54f";
+          // Wildflower cluster & bush
+          ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
           ctx.beginPath();
-          ctx.arc(-6, -4, 4, 0, Math.PI * 2);
-          ctx.arc(6, 4, 3.5, 0, Math.PI * 2);
+          ctx.arc(4, 5, 10, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = "#ff80ab";
+          ctx.fillStyle = "#266338";
           ctx.beginPath();
-          ctx.arc(5, -5, 3.5, 0, Math.PI * 2);
+          ctx.arc(0, 0, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#e6c35c";
+          ctx.beginPath();
+          ctx.arc(-4, -3, 3, 0, Math.PI * 2);
+          ctx.arc(4, 3, 2.8, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -4628,12 +4647,21 @@ class RacingScene {
     ctx.fillRect(-w * 0.5, -h * 0.44, w, h * 0.92);
     ctx.shadowBlur = 0;
 
-    // 3. Wheels & Side Mirrors
+    // 3. Wheels (front wheels visibly turn with steering) & Side Mirrors
     ctx.fillStyle = "#07090f";
-    for (const wy of [-h * 0.34, h * 0.16]) {
-      ctx.fillRect(-w * 0.56, wy, 7, 16);
-      ctx.fillRect(w * 0.56 - 7, wy, 7, 16);
+    const frontSteer = (this.player.steerInput || 0) * 0.25;
+    for (const side of [-1, 1]) {
+      const fx = side * w * 0.49;
+      const fy = -h * 0.26;
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(frontSteer);
+      ctx.fillRect(-3.5, -8, 7, 16);
+      ctx.restore();
     }
+    ctx.fillRect(-w * 0.56, h * 0.16, 7, 16);
+    ctx.fillRect(w * 0.56 - 7, h * 0.16, 7, 16);
+
     ctx.fillStyle = c.bodyTop;
     ctx.fillRect(-w * 0.58, -h * 0.14, 6, 8);
     ctx.fillRect(w * 0.52, -h * 0.14, 6, 8);
@@ -5015,7 +5043,7 @@ class FuelRushApp {
         if (e.key === "ArrowUp" || k === "w") this.racingScene.input.up = true;
         if (e.key === "ArrowDown" || k === "s" || k === "b") this.racingScene.input.down = true;
         if (k === "r") this.racingScene.input.reverse = true;
-        if (e.key === " " || e.key === "Shift") this.racingScene.input.drift = true;
+        if (e.key === " " || e.key === "Shift" || k === "h") this.racingScene.input.drift = true;
         if (k === "n" || k === "e") this.racingScene.activateNitro();
       }
     });
@@ -5027,7 +5055,7 @@ class FuelRushApp {
       if (e.key === "ArrowUp" || k === "w") this.racingScene.input.up = false;
       if (e.key === "ArrowDown" || k === "s" || k === "b") this.racingScene.input.down = false;
       if (k === "r") this.racingScene.input.reverse = false;
-      if (e.key === " " || e.key === "Shift") this.racingScene.input.drift = false;
+      if (e.key === " " || e.key === "Shift" || k === "h") this.racingScene.input.drift = false;
     });
 
     // Modal close triggers
@@ -5520,6 +5548,17 @@ class FuelRushApp {
         const kmh = Math.abs(Math.round(this.hudDisplay.speed));
         const unit = this.racingScene.player.speed < -5 ? "REV" : "KM/H";
         speedEl.innerHTML = `${kmh} <small>${unit}</small>`;
+      }
+      const gearEl = document.getElementById("race-gear");
+      if (gearEl) {
+        const spd = this.racingScene.player.speed;
+        gearEl.textContent = this.racingScene.input.drift && Math.abs(spd) > 95
+          ? "HB"
+          : spd < -5
+            ? "R"
+            : Math.abs(spd) < 4
+              ? "N"
+              : "D";
       }
       if (distEl) {
         const km = (this.racingScene.player.distancePx / 3200).toFixed(2);

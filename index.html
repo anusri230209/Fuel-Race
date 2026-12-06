@@ -308,7 +308,7 @@
       </div>
 
       <div class="race-controls-hint" id="race-controls-hint">
-        <span>STEER: &larr; &rarr; / A D &bull; GAS: &uarr; / W &bull; BRAKE: &darr; / S / B &bull; REV: R &bull; DRIFT: SHIFT &bull; NITRO: N</span>
+        <span>STEER: &larr; &rarr; / A D &bull; GAS: &uarr; / W &bull; BRAKE: &darr; / S / B &bull; REV: R &bull; HANDBRAKE: SPACE / H &bull; NITRO: N</span>
       </div>
 
       <footer class="race-bottom">
@@ -348,14 +348,17 @@
             <strong id="race-distance" class="gauge-value">0.00 KM</strong>
           </div>
           <div class="race-gauge race-gauge--speed">
-            <span class="gauge-label">SPEED</span>
+            <div class="fuel-gauge-head">
+              <span class="gauge-label">SPEED</span>
+              <span id="race-gear" class="gear-pill">D</span>
+            </div>
             <strong id="race-speed" class="gauge-value">0 <small>KM/H</small></strong>
           </div>
         </div>
 
         <div class="race-touch-pedals" aria-label="On-Screen Pedals">
           <button type="button" id="touch-nitro" class="touch-pedal-btn touch-pedal-btn--nitro" aria-label="Nitro Boost">N2O</button>
-          <button type="button" id="touch-drift" class="touch-pedal-btn touch-pedal-btn--drift" aria-label="Drift">DRIFT</button>
+          <button type="button" id="touch-drift" class="touch-pedal-btn touch-pedal-btn--drift" aria-label="Handbrake">HB</button>
           <button type="button" id="touch-reverse" class="touch-pedal-btn touch-pedal-btn--reverse" aria-label="Reverse">REV</button>
           <button type="button" id="touch-brake" class="touch-pedal-btn touch-pedal-btn--brake" aria-label="Brake">BRAKE</button>
           <button type="button" id="touch-gas" class="touch-pedal-btn touch-pedal-btn--gas" aria-label="Accelerate">GAS</button>

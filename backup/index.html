@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FUEL RUSH — Arcade Racing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=Orbitron:wght@700;800;900&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="game-container" aria-label="Fuel Rush Arcade Viewport">
+    <!-- Primary 2D Rendering Surface (Neon Road, Moving Lights & Idle Car) -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Subtle Arcade Cabinet Vignette & Scanline Overlay -->
+    <div class="arcade-vignette" aria-hidden="true"></div>
+
+    <!-- Responsive Main Menu UI Overlay -->
+    <div id="ui-overlay" class="screen-layer">
+      <header class="hud-top">
+        <div class="hud-badge">
+          <span class="status-dot"></span>
+          <span>ARCADE SYSTEM // ONLINE</span>
+        </div>
+        <div class="hud-badge hud-badge--right">
+          <span id="fps-readout">60 FPS</span>
+        </div>
+      </header>
+
+      <div class="menu-stage">
+        <!-- Glowing Animated Game Title -->
+        <section class="title-hero" aria-label="Game Title">
+          <p class="title-kicker">HYPER-NEON STREET CIRCUIT</p>
+          <h1 class="game-title" aria-label="FUEL RUSH">
+            <span class="title-word title-fuel" data-text="FUEL">FUEL</span>
+            <span class="title-word title-rush" data-text="RUSH">RUSH</span>
+          </h1>
+          <div class="title-divider" aria-hidden="true">
+            <span class="divider-pulse"></span>
+          </div>
+          <p class="phase-status">SELECT MODE TO IGNITE</p>
+        </section>
+
+        <!-- Stylish Arcade Menu Buttons -->
+        <nav class="menu-nav" aria-label="Main Menu">
+          <button
+            type="button"
+            id="btn-play"
+            class="arcade-btn arcade-btn--primary"
+            data-action="play"
+          >
+            <span class="btn-sheen" aria-hidden="true"></span>
+            <span class="btn-indicator" aria-hidden="true"></span>
+            <span class="btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.86-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
+              </svg>
+            </span>
+            <span class="btn-content">
+              <span class="btn-label">PLAY</span>
+              <span class="btn-sub">ENTER CIRCUIT</span>
+            </span>
+            <span class="btn-chevron" aria-hidden="true">&rsaquo;</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-settings"
+            class="arcade-btn arcade-btn--secondary"
+            data-action="settings"
+          >
+            <span class="btn-sheen" aria-hidden="true"></span>
+            <span class="btn-indicator" aria-hidden="true"></span>
+            <span class="btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </span>
+            <span class="btn-content">
+              <span class="btn-label">SETTINGS</span>
+              <span class="btn-sub">AUDIO &amp; VISUALS</span>
+            </span>
+            <span class="btn-chevron" aria-hidden="true">&rsaquo;</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-exit"
+            class="arcade-btn arcade-btn--danger"
+            data-action="exit"
+          >
+            <span class="btn-sheen" aria-hidden="true"></span>
+            <span class="btn-indicator" aria-hidden="true"></span>
+            <span class="btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </span>
+            <span class="btn-content">
+              <span class="btn-label">EXIT</span>
+              <span class="btn-sub">POWER STANDBY</span>
+            </span>
+            <span class="btn-chevron" aria-hidden="true">&rsaquo;</span>
+          </button>
+        </nav>
+      </div>
+
+      <footer class="hud-bottom">
+        <div class="telemetry-strip">
+          <span class="telemetry-item">RES: <strong id="canvas-resolution">-- &times; --</strong></span>
+          <span class="telemetry-sep" aria-hidden="true">/</span>
+          <span class="telemetry-item">DPR: <strong id="canvas-dpr">1.0</strong></span>
+          <span class="telemetry-sep" aria-hidden="true">/</span>
+          <span class="telemetry-item">BUILD: <strong>v1.0.0-final</strong></span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Phase 3: Animated Car Selection Screen -->
+    <section id="garage-overlay" class="screen-layer garage-overlay" aria-label="Car Selection Garage" hidden>
+      <header class="garage-top">
+        <button type="button" id="btn-garage-back" class="garage-back-btn">
+          <span aria-hidden="true">&lsaquo;</span>
+          <span>MAIN MENU</span>
+        </button>
+        <div class="garage-title-wrap">
+          <p class="garage-kicker">PHASE 3 // GARAGE BAY 01</p>
+          <h2 class="garage-heading">SELECT YOUR MACHINE</h2>
+        </div>
+        <div class="hud-badge hud-badge--right">
+          <span id="garage-saved-badge">SAVED: APEX VORTEX</span>
+        </div>
+      </header>
+
+      <!-- Middle Stage: Left / Right Switchers Flanking the Showcase -->
+      <div class="garage-stage">
+        <button
+          type="button"
+          id="btn-car-prev"
+          class="car-nav-btn car-nav-btn--prev"
+          aria-label="Previous car"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+
+        <div class="car-spotlight-spacer" aria-hidden="true"></div>
+
+        <button
+          type="button"
+          id="btn-car-next"
+          class="car-nav-btn car-nav-btn--next"
+          aria-label="Next car"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Bottom Info & Stats Panel + Glowing SELECT Button -->
+      <footer class="garage-bottom">
+        <div class="car-spec-card">
+          <div class="car-identity">
+            <div class="car-header-row">
+              <span id="car-class-badge" class="car-class-badge">AERO GT</span>
+              <div id="car-dots" class="car-dots" aria-label="Car index"></div>
+            </div>
+            <h3 id="car-name" class="car-name">APEX VORTEX</h3>
+            <p id="car-tagline" class="car-tagline">Balanced twin-turbo street interceptor with active aero.</p>
+          </div>
+
+          <div class="car-stats" aria-label="Car performance stats">
+            <div class="stat-row">
+              <span class="stat-label">TOP SPEED</span>
+              <div class="stat-bar-track"><div id="stat-speed" class="stat-bar-fill" style="width: 82%"></div></div>
+              <span id="val-speed" class="stat-val">82</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">ACCEL</span>
+              <div class="stat-bar-track"><div id="stat-accel" class="stat-bar-fill" style="width: 80%"></div></div>
+              <span id="val-accel" class="stat-val">80</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">HANDLING</span>
+              <div class="stat-bar-track"><div id="stat-handling" class="stat-bar-fill" style="width: 86%"></div></div>
+              <span id="val-handling" class="stat-val">86</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">NITRO</span>
+              <div class="stat-bar-track"><div id="stat-nitro" class="stat-bar-fill" style="width: 78%"></div></div>
+              <span id="val-nitro" class="stat-val">78</span>
+            </div>
+          </div>
+
+          <div class="garage-actions">
+            <button type="button" id="btn-select-car" class="select-glow-btn">
+              <span class="btn-sheen" aria-hidden="true"></span>
+              <span class="select-btn-text">SELECT CAR</span>
+              <span class="select-btn-sub" id="select-btn-sub">LOCK IN FOR RACE</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Phase 4: World & Level Selection Screen -->
+    <section id="level-overlay" class="screen-layer level-overlay" aria-label="World and Level Selection" hidden>
+      <header class="level-top">
+        <button type="button" id="btn-level-back" class="garage-back-btn">
+          <span aria-hidden="true">&lsaquo;</span>
+          <span>BACK</span>
+        </button>
+
+        <div class="level-title-wrap">
+          <p class="level-kicker">PHASE 4 // CIRCUIT SELECT</p>
+          <h2 id="world-heading" class="level-heading">NEON METROPOLIS</h2>
+        </div>
+
+        <div class="hud-badge hud-badge--right">
+          <span id="level-car-badge">CAR: APEX VORTEX</span>
+        </div>
+      </header>
+
+      <!-- 4 World Selector Tabs -->
+      <nav id="world-tabs" class="world-tabs" aria-label="Worlds"></nav>
+
+      <!-- Animated 5-Level Grid for Active World (20 Levels Total) -->
+      <div class="level-grid-wrap">
+        <div id="level-grid" class="level-grid" role="list"></div>
+      </div>
+
+      <!-- Bottom Action Bar with Selected Level Info + BACK & PLAY -->
+      <footer class="level-bottom">
+        <div class="level-summary-bar">
+          <div class="level-summary-info">
+            <span id="selected-level-tag" class="selected-level-tag">LEVEL 01 &bull; ROOKIE</span>
+            <strong id="selected-level-name" class="selected-level-name">MIDNIGHT EXPRESS</strong>
+          </div>
+
+          <div class="level-bottom-actions">
+            <button type="button" id="btn-level-play" class="select-glow-btn level-play-btn">
+              <span class="btn-sheen" aria-hidden="true"></span>
+              <span class="select-btn-text">PLAY</span>
+              <span class="select-btn-sub">START RACE</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Phase 5: Core 2D Top-Down Racing HUD -->
+    <section id="race-overlay" class="screen-layer race-overlay" aria-label="Racing HUD" hidden>
+      <header class="race-top">
+        <div class="race-top-left">
+          <button type="button" id="btn-race-exit" class="garage-back-btn">
+            <span aria-hidden="true">&lsaquo;</span>
+            <span>EXIT RACE</span>
+          </button>
+
+          <div class="race-lives" id="race-lives" aria-label="Lives remaining">
+            <span class="life-pip is-active" aria-hidden="true"></span>
+            <span class="life-pip is-active" aria-hidden="true"></span>
+            <span class="life-pip is-active" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="race-circuit-pill">
+          <span id="race-world-label" class="race-world-label">NEON METROPOLIS</span>
+          <strong id="race-level-label" class="race-level-label">LVL 01 // MIDNIGHT EXPRESS</strong>
+        </div>
+
+        <div class="race-top-right">
+          <div class="race-timer-pill">
+            <span class="timer-label">TIME</span>
+            <strong id="race-timer" class="timer-value">00:00.0</strong>
+          </div>
+          <div class="hud-badge race-car-pill">
+            <span id="race-car-label">APEX VORTEX</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Non-Blocking Low-Fuel Warning Banner -->
+      <div id="low-fuel-warning" class="low-fuel-warning" role="status" aria-live="polite" hidden>
+        <span class="warning-dot" aria-hidden="true"></span>
+        <span>LOW FUEL // COLLECT CANISTERS</span>
+      </div>
+
+      <!-- Phase 10: Side Route Indicator -->
+      <div id="route-indicator" class="route-indicator" role="status" aria-live="polite" hidden>
+        <span id="route-indicator-text">SHORTCUT AHEAD &bull; 2X FUEL</span>
+      </div>
+
+      <!-- Phase 12: Level 1 Beginner Tutorial Banner -->
+      <div id="tutorial-banner" class="tutorial-banner" role="status" aria-live="polite" hidden>
+        <span class="tutorial-badge">TIP</span>
+        <span id="tutorial-text">USE &larr; &rarr; OR A / D TO STEER &bull; COLLECT GLOWING FUEL CANISTERS!</span>
+      </div>
+
+      <div class="race-controls-hint" id="race-controls-hint">
+        <span>STEER: &larr; &rarr; / A D &bull; GAS: &uarr; / W &bull; BRAKE: &darr; / S / B &bull; REV: R &bull; DRIFT: SHIFT &bull; NITRO: N</span>
+      </div>
+
+      <footer class="race-bottom">
+        <div class="race-touch-controls" aria-label="On-Screen Steering">
+          <button type="button" id="touch-left" class="touch-steer-btn" aria-label="Steer Left">&lsaquo;</button>
+          <button type="button" id="touch-right" class="touch-steer-btn" aria-label="Steer Right">&rsaquo;</button>
+        </div>
+
+        <div class="race-telemetry-cluster">
+          <div class="race-gauge race-gauge--nitro" id="race-nitro-gauge">
+            <div class="fuel-gauge-head">
+              <span class="gauge-label">NITRO</span>
+              <strong id="race-nitro-val" class="nitro-pct">100%</strong>
+            </div>
+            <div class="fuel-bar-track">
+              <div id="race-nitro-bar" class="nitro-bar-fill" style="width: 100%"></div>
+            </div>
+          </div>
+          <button type="button" id="btn-nitro" class="nitro-action-btn" aria-label="Activate Nitro Boost">
+            <span>NITRO</span>
+          </button>
+          <div class="race-gauge race-gauge--fuel" id="race-fuel-gauge">
+            <div class="fuel-gauge-head">
+              <span class="gauge-label">FUEL</span>
+              <strong id="race-fuel-val" class="fuel-pct">100%</strong>
+            </div>
+            <div class="fuel-bar-track">
+              <div id="race-fuel-bar" class="fuel-bar-fill" style="width: 100%"></div>
+            </div>
+          </div>
+          <div class="race-gauge">
+            <span class="gauge-label">SCORE</span>
+            <strong id="race-score" class="gauge-value">0</strong>
+          </div>
+          <div class="race-gauge">
+            <span class="gauge-label">DISTANCE</span>
+            <strong id="race-distance" class="gauge-value">0.00 KM</strong>
+          </div>
+          <div class="race-gauge race-gauge--speed">
+            <span class="gauge-label">SPEED</span>
+            <strong id="race-speed" class="gauge-value">0 <small>KM/H</small></strong>
+          </div>
+        </div>
+
+        <div class="race-touch-pedals" aria-label="On-Screen Pedals">
+          <button type="button" id="touch-nitro" class="touch-pedal-btn touch-pedal-btn--nitro" aria-label="Nitro Boost">N2O</button>
+          <button type="button" id="touch-drift" class="touch-pedal-btn touch-pedal-btn--drift" aria-label="Drift">DRIFT</button>
+          <button type="button" id="touch-reverse" class="touch-pedal-btn touch-pedal-btn--reverse" aria-label="Reverse">REV</button>
+          <button type="button" id="touch-brake" class="touch-pedal-btn touch-pedal-btn--brake" aria-label="Brake">BRAKE</button>
+          <button type="button" id="touch-gas" class="touch-pedal-btn touch-pedal-btn--gas" aria-label="Accelerate">GAS</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Settings Modal -->
+    <div id="modal-settings" class="arcade-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+      <div class="modal-backdrop" data-close-modal></div>
+      <div class="modal-card">
+        <header class="modal-header">
+          <div>
+            <p class="modal-kicker">SYSTEM CONFIG</p>
+            <h2 id="settings-title" class="modal-title">SETTINGS</h2>
+          </div>
+          <button type="button" class="modal-close" data-close-modal aria-label="Close settings">&times;</button>
+        </header>
+
+        <div class="modal-body">
+          <label class="setting-row">
+            <span class="setting-info">
+              <span class="setting-name">ARCADE SFX</span>
+              <span class="setting-desc">Synthesized button &amp; ignition audio</span>
+            </span>
+            <input type="checkbox" id="toggle-sfx" class="arcade-switch" checked />
+          </label>
+
+          <label class="setting-row">
+            <span class="setting-info">
+              <span class="setting-name">SYNTH MUSIC</span>
+              <span class="setting-desc">Dynamic arcade synthwave soundtrack</span>
+            </span>
+            <input type="checkbox" id="toggle-music" class="arcade-switch" checked />
+          </label>
+
+          <label class="setting-row">
+            <span class="setting-info">
+              <span class="setting-name">NEON BLOOM</span>
+              <span class="setting-desc">High-intensity road &amp; exhaust glow</span>
+            </span>
+            <input type="checkbox" id="toggle-glow" class="arcade-switch" checked />
+          </label>
+
+          <label class="setting-row">
+            <span class="setting-info">
+              <span class="setting-name">CRUISE SPEED</span>
+              <span class="setting-desc">Background highway light velocity</span>
+            </span>
+            <select id="select-speed" class="arcade-select">
+              <option value="0.65">CRUISE</option>
+              <option value="1" selected>TURBO</option>
+              <option value="1.5">HYPER</option>
+            </select>
+          </label>
+        </div>
+
+        <footer class="modal-footer">
+          <button type="button" class="modal-action-btn" data-close-modal>SAVE &amp; RETURN</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Exit Confirmation Modal -->
+    <div id="modal-exit" class="arcade-modal" role="dialog" aria-modal="true" aria-labelledby="exit-title" hidden>
+      <div class="modal-backdrop" data-close-modal></div>
+      <div class="modal-card modal-card--compact">
+        <header class="modal-header">
+          <div>
+            <p class="modal-kicker">POWER CONTROL</p>
+            <h2 id="exit-title" class="modal-title">EXIT FUEL RUSH?</h2>
+          </div>
+          <button type="button" class="modal-close" data-close-modal aria-label="Close exit dialog">&times;</button>
+        </header>
+        <div class="modal-body">
+          <p class="modal-message">Put the arcade cabinet into standby mode or return to the main menu.</p>
+        </div>
+        <footer class="modal-footer modal-footer--split">
+          <button type="button" class="modal-action-btn modal-action-btn--ghost" data-close-modal>CANCEL</button>
+          <button type="button" id="btn-confirm-exit" class="modal-action-btn modal-action-btn--danger">STANDBY</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Phase 12: Level Complete / Finish Line Modal -->
+    <div id="modal-victory" class="arcade-modal" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
+      <div class="modal-backdrop"></div>
+      <div class="modal-card victory-card">
+        <header class="modal-header">
+          <div>
+            <p class="modal-kicker" id="victory-kicker">LEVEL 01 COMPLETE</p>
+            <h2 id="victory-title" class="modal-title">FINISH LINE CROSSED!</h2>
+          </div>
+        </header>
+        <div class="modal-body">
+          <div class="victory-stats">
+            <div class="victory-stat">
+              <span>TIME</span>
+              <strong id="victory-time">00:00.0</strong>
+            </div>
+            <div class="victory-stat">
+              <span>SCORE</span>
+              <strong id="victory-score">0</strong>
+            </div>
+          </div>
+          <p class="modal-message" id="victory-msg">Next circuit unlocked! Ready for the next challenge?</p>
+        </div>
+        <footer class="modal-footer modal-footer--split">
+          <button type="button" id="btn-victory-levels" class="modal-action-btn modal-action-btn--ghost">CIRCUITS</button>
+          <button type="button" id="btn-victory-credits" class="modal-action-btn modal-action-btn--ghost">CREDITS</button>
+          <button type="button" id="btn-victory-next" class="modal-action-btn">NEXT LEVEL</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Phase 25: Credits Modal -->
+    <div id="modal-credits" class="arcade-modal" role="dialog" aria-modal="true" aria-labelledby="credits-title" hidden>
+      <div class="modal-backdrop" data-close-modal></div>
+      <div class="modal-card credits-card">
+        <header class="modal-header">
+          <div>
+            <p class="modal-kicker">FUEL RUSH // RELEASE v1.0.0</p>
+            <h2 id="credits-title" class="modal-title">CREDITS</h2>
+          </div>
+          <button type="button" class="modal-close" data-close-modal aria-label="Close credits">&times;</button>
+        </header>
+        <div class="modal-body credits-body">
+          <p class="credits-line"><strong>FUEL RUSH</strong> — High-Octane 2D Arcade Racing</p>
+          <p class="credits-line">4 Worlds &bull; 20 Handcrafted Circuits &bull; 4 Custom Supercars</p>
+          <p class="credits-line">Engineered with HTML5 Canvas, CSS3 &amp; Web Audio Synth</p>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" class="modal-action-btn" data-close-modal>RETURN</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Phase 24: Smooth Screen Transition & Level Intro Overlay -->
+    <div id="screen-transition" class="screen-transition" aria-hidden="true"></div>
+
+    <div id="level-intro" class="level-intro" aria-live="polite" hidden>
+      <p id="intro-kicker" class="intro-kicker">WORLD 01 // LEVEL 01</p>
+      <h2 id="intro-title" class="intro-title">FIRST DRIVE</h2>
+      <span id="intro-go" class="intro-go">IGNITE!</span>
+    </div>
+
+    <!-- Standby / Play Status Toast -->
+    <div id="arcade-toast" class="arcade-toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
