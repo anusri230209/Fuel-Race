@@ -144,7 +144,7 @@ const WORLD_DATA = Object.freeze([
       { id: 6, name: "NIGHT CHASE", difficulty: "PRO", distance: "3.0 KM" },
       { id: 7, name: "MOUNTAIN CLIMB", difficulty: "ELITE", distance: "3.4 KM" },
       { id: 8, name: "FOREST RUN", difficulty: "ELITE", distance: "3.8 KM" },
-      { id: 9, name: "SCORCHED HIGHWAY", difficulty: "ELITE", distance: "4.2 KM" },
+      { id: 9, name: "BRIDGE BREAKER", difficulty: "ELITE", distance: "4.2 KM" },
       { id: 10, name: "CANYON APEX", difficulty: "BOSS", distance: "4.8 KM" },
     ],
   },
@@ -1556,6 +1556,7 @@ const TRAFFIC_ARCHETYPES = Object.freeze([
   { kind: "coupe", w: 38, h: 72, speed: 275, body: "#5b247a", accent: "#e07aff" },
   { kind: "barrier", w: 48, h: 22, speed: 0, body: "#1f1218", accent: "#ff2a55" },
   { kind: "rock", w: 44, h: 38, speed: 0, body: "#6e3b24", accent: "#ffb800" },
+  { kind: "crack", w: 54, h: 34, speed: 0, body: "#0d090c", accent: "#ffb800" },
 ]);
 
 /**
@@ -1634,6 +1635,13 @@ class RacingScene {
       speedY: 0.12 + Math.random() * 0.14,
       phase: Math.random() * Math.PI * 2,
       color: Math.random() > 0.45 ? "#ffb800" : Math.random() > 0.5 ? "#ff7043" : "#66bb6a",
+    }));
+    this.bridgeDebris = Array.from({ length: 30 }, () => ({
+      x: (Math.random() > 0.5 ? 1 : -1) * (200 + Math.random() * 220),
+      y: Math.random() * 900,
+      vy: 140 + Math.random() * 120,
+      size: 2.5 + Math.random() * 3.5,
+      alpha: 0.35 + Math.random() * 0.45,
     }));
     this.dustTrails = [];
     this.sandParticles = Array.from({ length: 70 }, () => ({
@@ -1737,6 +1745,13 @@ class RacingScene {
       speedY: 0.12 + Math.random() * 0.14,
       phase: Math.random() * Math.PI * 2,
       color: Math.random() > 0.45 ? "#ffb800" : Math.random() > 0.5 ? "#ff7043" : "#66bb6a",
+    }));
+    this.bridgeDebris = Array.from({ length: 30 }, () => ({
+      x: (Math.random() > 0.5 ? 1 : -1) * (200 + Math.random() * 220),
+      y: Math.random() * 900,
+      vy: 140 + Math.random() * 120,
+      size: 2.5 + Math.random() * 3.5,
+      alpha: 0.35 + Math.random() * 0.45,
     }));
     this.dustTrails = [];
     this.sandParticles = Array.from({ length: 70 }, () => ({
@@ -2268,6 +2283,17 @@ class RacingScene {
       }
     }
 
+    // 14. Level 9: Falling Bridge Debris & Dust
+    if (this.level.id === 9) {
+      for (const db of this.bridgeDebris) {
+        db.y += (db.vy + this.player.speed * 0.45) * dt;
+        if (db.y > height + 40) {
+          db.y = -40;
+          db.x = (Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 240);
+        }
+      }
+    }
+
     // 11. Level 5: Desert Sandstorm & Dust Trails
     if (this.level.id === 5) {
       for (const sp of this.sandParticles) {
@@ -2366,7 +2392,9 @@ class RacingScene {
           ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[5], TRAFFIC_ARCHETYPES[5]]
           : this.level.id === 6
             ? [TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[0]]
-            : TRAFFIC_ARCHETYPES.slice(0, 5);
+            : this.level.id === 9
+              ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[4], TRAFFIC_ARCHETYPES[6], TRAFFIC_ARCHETYPES[6]]
+              : TRAFFIC_ARCHETYPES.slice(0, 5);
     const arch = pool[Math.floor(Math.random() * pool.length)];
 
     this.traffic.push({
@@ -2807,6 +2835,17 @@ class RacingScene {
     if (this.level.id === 8) {
       this.#drawForestEffects(ctx, width, height, time);
     }
+
+    // 11. Level 9: Falling Bridge Debris & Dust
+    if (this.level.id === 9) {
+      ctx.save();
+      for (const db of this.bridgeDebris) {
+        ctx.globalAlpha = db.alpha;
+        ctx.fillStyle = "#8a96b2";
+        ctx.fillRect(width * 0.5 + db.x, db.y, db.size, db.size * 1.4);
+      }
+      ctx.restore();
+    }
   }
 
   #drawTerrain(ctx, width, height, roadCenterX, roadHalfW) {
@@ -2930,6 +2969,19 @@ class RacingScene {
       ctx.fillStyle = "#0f361d";
       for (let y = offsetY - bandH * 2; y < height + bandH; y += bandH * 2) {
         ctx.fillRect(0, y, width, bandH);
+      }
+      return;
+    }
+
+    if (this.level.id === 9) {
+      // Level 9: Deep River Abyss Below Suspension Bridge
+      ctx.fillStyle = "#050d1a";
+      ctx.fillRect(0, 0, width, height);
+      const waveH = 120;
+      const offsetY = (this.camera.y * 0.35) % (waveH * 2);
+      ctx.fillStyle = "rgba(0, 160, 220, 0.08)";
+      for (let y = offsetY - waveH * 2; y < height + waveH; y += waveH * 2) {
+        ctx.fillRect(0, y, width, waveH * 0.6);
       }
       return;
     }
@@ -3081,6 +3133,20 @@ class RacingScene {
     roadGrad.addColorStop(1, "#101624");
     ctx.fillStyle = roadGrad;
     ctx.fillRect(roadCenterX - roadHalfW, 0, roadHalfW * 2, height);
+
+    // Level 9: Moving Bridge Deck Sections
+    if (this.level.id === 9) {
+      const secH = 180;
+      const secOffset = this.camera.y % (secH * 2);
+      const t = performance.now() / 1000;
+      for (let y = secOffset - secH * 2; y < height + secH; y += secH * 2) {
+        const shift = Math.sin(t * 2.4 + y * 0.01) * 18;
+        ctx.fillStyle = "rgba(255, 184, 0, 0.12)";
+        ctx.fillRect(roadCenterX - roadHalfW + shift, y, roadHalfW * 2, secH * 0.75);
+        ctx.fillStyle = "rgba(255, 184, 0, 0.45)";
+        ctx.fillRect(roadCenterX - roadHalfW + shift, y, roadHalfW * 2, 3);
+      }
+    }
 
     // Alternating Neon Rumble Curbs on Left & Right Boundaries
     const curbH = 44;
@@ -3347,7 +3413,8 @@ class RacingScene {
     // Glowing finish arch line & waving side beacons
     const isDesertFinish = this.level.id === 5;
     const isForestFinish = this.level.id === 8;
-    const archColor = isDesertFinish ? "#ffb800" : "#00e676";
+    const isBridgeFinish = this.level.id === 9;
+    const archColor = isDesertFinish || isBridgeFinish ? "#ffb800" : "#00e676";
     ctx.strokeStyle = archColor;
     ctx.lineWidth = 3;
     if (glowEnabled) {
@@ -3376,10 +3443,14 @@ class RacingScene {
       }
     }
 
-    ctx.fillStyle = isDesertFinish ? "#ffe082" : "#ffffff";
+    ctx.fillStyle = isDesertFinish || isBridgeFinish ? "#ffe082" : "#ffffff";
     ctx.font = "900 14px Orbitron, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(isDesertFinish ? "OASIS FINISH" : isForestFinish ? "FOREST FINISH" : "FINISH", roadCenterX, finishScreenY - cellH - 10);
+    ctx.fillText(
+      isDesertFinish ? "OASIS FINISH" : isForestFinish ? "FOREST FINISH" : isBridgeFinish ? "BRIDGE CLEARED" : "FINISH",
+      roadCenterX,
+      finishScreenY - cellH - 10
+    );
     ctx.restore();
   }
 
@@ -3476,6 +3547,26 @@ class RacingScene {
           ctx.arc(0, 0, 14, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
+        continue;
+      }
+
+      if (this.level.id === 9) {
+        // Level 9: Steel Suspension Bridge Towers & Tension Cables
+        ctx.fillStyle = "#2b3648";
+        ctx.fillRect(-16, -22, 32, 44);
+        ctx.strokeStyle = "#ffb800";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-16, -22, 32, 44);
+
+        ctx.strokeStyle = "rgba(180, 210, 255, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-item.side * 65, -40);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-item.side * 65, 40);
+        ctx.stroke();
         ctx.restore();
         continue;
       }
@@ -3939,6 +4030,21 @@ class RacingScene {
         ctx.lineTo(obs.w * 0.46, -obs.h * 0.05);
         ctx.lineTo(obs.w * 0.34, obs.h * 0.44);
         ctx.lineTo(-obs.w * 0.2, obs.h * 0.46);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (obs.kind === "crack") {
+        // Cracked Bridge Road Fissure Obstacle
+        ctx.fillStyle = "#06080f";
+        ctx.strokeStyle = "#ffb800";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-obs.w * 0.48, -obs.h * 0.2);
+        ctx.lineTo(-obs.w * 0.15, -obs.h * 0.45);
+        ctx.lineTo(obs.w * 0.2, -obs.h * 0.25);
+        ctx.lineTo(obs.w * 0.48, obs.h * 0.1);
+        ctx.lineTo(obs.w * 0.15, obs.h * 0.46);
+        ctx.lineTo(-obs.w * 0.3, obs.h * 0.35);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
