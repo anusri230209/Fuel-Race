@@ -317,11 +317,6 @@
       </div>
 
       <footer class="race-bottom">
-        <div class="pedal-aux-col" aria-label="Boost and Handbrake">
-          <button type="button" id="touch-nitro" class="touch-pedal-btn touch-pedal-btn--nitro" aria-label="Nitro Boost">N2O</button>
-          <button type="button" id="touch-drift" class="touch-pedal-btn touch-pedal-btn--drift" aria-label="Handbrake">HB</button>
-        </div>
-
         <div class="race-telemetry-cluster">
           <div class="race-gauge race-gauge--nitro" id="race-nitro-gauge">
             <div class="fuel-gauge-head">
@@ -361,6 +356,14 @@
           </div>
         </div>
 
+        <div class="pedal-drive-cluster" aria-label="Driving Pedals">
+          <div class="pedal-main-row">
+            <button type="button" id="touch-gas" class="touch-drive-pedal touch-drive-pedal--gas" aria-label="Forward">FORWARD</button>
+            <button type="button" id="touch-brake" class="touch-drive-pedal touch-drive-pedal--brake" aria-label="Brake">BRAKE</button>
+          </div>
+          <button type="button" id="touch-reverse" class="touch-reverse-btn" aria-label="Reverse">REVERSE</button>
+        </div>
+
         <div class="race-wheel-dock" aria-label="Steering Wheel">
           <div id="touch-wheel" class="virtual-wheel" role="slider" aria-label="Steering Wheel" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" tabindex="0">
             <div class="virtual-wheel__ring">
@@ -373,12 +376,9 @@
           </div>
         </div>
 
-        <div class="pedal-drive-cluster" aria-label="Driving Pedals">
-          <div class="pedal-main-row">
-            <button type="button" id="touch-brake" class="touch-drive-pedal touch-drive-pedal--brake" aria-label="Brake">BRAKE</button>
-            <button type="button" id="touch-gas" class="touch-drive-pedal touch-drive-pedal--gas" aria-label="Forward">FORWARD</button>
-          </div>
-          <button type="button" id="touch-reverse" class="touch-reverse-btn" aria-label="Reverse">REVERSE</button>
+        <div class="pedal-aux-col" aria-label="Handbrake and Nitro Boost">
+          <button type="button" id="touch-drift" class="touch-pedal-btn touch-pedal-btn--drift" aria-label="Handbrake">HB</button>
+          <button type="button" id="touch-nitro" class="touch-pedal-btn touch-pedal-btn--nitro" aria-label="Nitro Boost">N2O</button>
         </div>
       </footer>
     </section>
