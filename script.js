@@ -2107,7 +2107,9 @@ class RacingScene {
     const steerAccel = 1650 + (this.car.stats.handling / 100) * 850;
     const maxSteerSpeed = 360 + (this.car.stats.handling / 100) * 120;
 
-    // 1. Separate Accelerator, Brake & Reverse Gear with Natural Coasting
+    // 1. Separate Accelerator, Brake & Reverse Gear (preventing forward/reverse conflict)
+    const accelPressed = this.input.up && !this.input.reverse;
+    const reversePressed = this.input.reverse && !this.input.up;
     if (this.player.nitroActive) {
       this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
       this.camera.shake = Math.max(this.camera.shake, 1.8);
@@ -2118,11 +2120,11 @@ class RacingScene {
       } else if (this.player.speed < 0) {
         this.player.speed = Math.min(0, this.player.speed + 560 * dt);
       }
-    } else if (this.input.reverse) {
+    } else if (reversePressed) {
       // Dedicated Reverse Gear: smoothly slows forward motion and accelerates backward
       const revRate = this.player.speed > 0 ? 640 : 380;
       this.player.speed = Math.max(-210, this.player.speed - revRate * dt);
-    } else if (this.input.up) {
+    } else if (accelPressed) {
       // Dedicated Accelerator: smooth forward acceleration
       const fwdRate = this.player.speed < 0 ? 640 : accelRate;
       this.player.speed = Math.min(maxSpeed, this.player.speed + fwdRate * dt);
@@ -5170,6 +5172,13 @@ class FuelRushApp {
       const setOn = (e) => {
         e.preventDefault();
         if (this.racingScene.gameOver || this.racingScene.paused || this.racingScene.finished) return;
+        if (typeof el.setPointerCapture === "function" && e.pointerId !== undefined) {
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignore capture errors on synthetic events
+          }
+        }
         this.racingScene.input[key] = true;
         el.classList.add("is-pressed");
       };
@@ -5179,8 +5188,9 @@ class FuelRushApp {
       };
       el.addEventListener("pointerdown", setOn);
       el.addEventListener("pointerup", setOff);
-      el.addEventListener("pointerleave", setOff);
       el.addEventListener("pointercancel", setOff);
+      el.addEventListener("lostpointercapture", setOff);
+      el.addEventListener("contextmenu", (e) => e.preventDefault());
     };
     bindTouchControl("touch-left", "left");
     bindTouchControl("touch-right", "right");
