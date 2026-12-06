@@ -141,7 +141,7 @@ const WORLD_DATA = Object.freeze([
     accent: "#ffb800",
     glow: "rgba(255, 184, 0, 0.52)",
     levels: [
-      { id: 6, name: "DUST RUNNER", difficulty: "PRO", distance: "3.0 KM" },
+      { id: 6, name: "NIGHT CHASE", difficulty: "PRO", distance: "3.0 KM" },
       { id: 7, name: "RED MESA SPRINT", difficulty: "PRO", distance: "3.4 KM" },
       { id: 8, name: "SUNSET GORGE", difficulty: "ELITE", distance: "3.8 KM" },
       { id: 9, name: "SCORCHED HIGHWAY", difficulty: "ELITE", distance: "4.2 KM" },
@@ -1896,19 +1896,21 @@ class RacingScene {
       if (sm.life <= 0) this.driftSmoke.splice(i, 1);
     }
 
-    // Neon motion trails while boosting
-    if (this.player.nitroIntensity > 0.12) {
+    // Neon motion trails while boosting (or subtle cyberpunk ribbon in Level 6)
+    if (this.player.nitroIntensity > 0.12 || (this.level.id === 6 && this.player.speed > 260)) {
       const cosA = Math.cos(this.player.angle);
       const sinA = Math.sin(this.player.angle);
       const rearY = 34;
+      const trailLife = this.player.nitroIntensity > 0.12 ? this.player.nitroIntensity : 0.55;
       for (const side of [-1, 1]) {
         const tx = this.player.x + side * 14 * cosA - rearY * sinA;
         const ty = side * 14 * sinA + rearY * cosA;
         this.nitroTrails.push({
           x: tx,
           y: ty,
-          len: 28 + this.player.nitroIntensity * 34,
-          life: this.player.nitroIntensity,
+          len: 24 + trailLife * 34,
+          life: trailLife,
+          color: this.level.id === 6 && side === -1 ? "#ff2aa5" : "#00f0ff",
         });
       }
     }
@@ -2077,6 +2079,8 @@ class RacingScene {
         this.trafficSpawnTimer = 1.75 + Math.random() * 0.65;
       } else if (this.level.id === 2) {
         this.trafficSpawnTimer = 0.85 + Math.random() * 0.45;
+      } else if (this.level.id === 6) {
+        this.trafficSpawnTimer = 0.78 + Math.random() * 0.42;
       } else {
         const levelFactor = Math.max(0.68, 1.18 - (this.level.id - 1) * 0.025);
         this.trafficSpawnTimer = levelFactor + Math.random() * 0.55;
@@ -2265,7 +2269,9 @@ class RacingScene {
         ? TRAFFIC_ARCHETYPES.slice(0, 4)
         : this.level.id === 5
           ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[5], TRAFFIC_ARCHETYPES[5]]
-          : TRAFFIC_ARCHETYPES.slice(0, 5);
+          : this.level.id === 6
+            ? [TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[3], TRAFFIC_ARCHETYPES[0]]
+            : TRAFFIC_ARCHETYPES.slice(0, 5);
     const arch = pool[Math.floor(Math.random() * pool.length)];
 
     this.traffic.push({
@@ -2274,7 +2280,7 @@ class RacingScene {
       w: arch.w,
       h: arch.h,
       kind: arch.kind,
-      speed: arch.speed,
+      speed: this.level.id === 6 ? arch.speed * 1.25 : arch.speed,
       body: arch.body,
       accent: arch.accent,
       phase: Math.random() * Math.PI * 2,
@@ -2365,12 +2371,14 @@ class RacingScene {
       x = lanes[Math.floor(Math.random() * lanes.length)];
     }
 
+    const isHidden = this.level.id === 6 && Math.random() < 0.45;
     this.fuelCans.push({
       x,
       y: -height * 0.85,
       isSideRoute,
-      fuelValue: isSideRoute ? 26 : 16,
-      points: isSideRoute ? 300 : 100,
+      isHidden,
+      fuelValue: isSideRoute ? 26 : isHidden ? 24 : 16,
+      points: isSideRoute ? 300 : isHidden ? 350 : 100,
       phase: Math.random() * Math.PI * 2,
       magnetized: false,
     });
@@ -2409,8 +2417,12 @@ class RacingScene {
     this.floatingPopups.push({
       x: this.player.x,
       y: -48,
-      text: can.isSideRoute ? `RISKY ROUTE +${can.points}!` : `+${can.fuelValue} FUEL`,
-      color: can.isSideRoute ? "#00f0ff" : "#00e676",
+      text: can.isSideRoute
+        ? `RISKY ROUTE +${can.points}!`
+        : can.isHidden
+          ? `STEALTH FUEL +${can.points}!`
+          : `+${can.fuelValue} FUEL`,
+      color: can.isSideRoute || can.isHidden ? "#00f0ff" : "#00e676",
       life: 1,
     });
   }
@@ -2586,10 +2598,12 @@ class RacingScene {
     this.#drawSideRoute(ctx, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
     this.#drawFinishLine(ctx, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
 
-    // 3. Animated Roadside Scenery & Level 2 Animated Traffic Lights
+    // 3. Animated Roadside Scenery & Level-Specific Lighting
     this.#drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled);
     if (this.level.id === 2) {
       this.#drawCityTrafficLights(ctx, height, roadCenterX, roadHalfW, time, glowEnabled);
+    } else if (this.level.id === 6) {
+      this.#drawNightStreetlights(ctx, height, roadCenterX, roadHalfW, glowEnabled);
     }
 
     // 4. Fuel Canisters, Puddles, Traffic, Exhaust & Pickup Bursts
@@ -2733,6 +2747,24 @@ class RacingScene {
       return;
     }
 
+    if (this.level.id === 6) {
+      // Level 6: Futuristic Neon Night City
+      ctx.fillStyle = "#03040b";
+      ctx.fillRect(0, 0, width, height);
+
+      const gridStep = 110;
+      const offsetY = this.camera.y % gridStep;
+      ctx.strokeStyle = "rgba(255, 42, 165, 0.16)";
+      ctx.lineWidth = 1.2;
+      for (let y = offsetY - gridStep; y < height + gridStep; y += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+      return;
+    }
+
     const { theme, accent } = this.world;
     const bgMap = {
       metropolis: "#060b16",
@@ -2804,18 +2836,65 @@ class RacingScene {
     ctx.stroke();
     ctx.restore();
 
-    // 4-Lane Dashed Dividers
+    // 4-Lane Dashed Dividers (Glowing Cyberpunk Markings in Level 6)
     const dashStep = 84;
     const dashOffset = this.camera.y % dashStep;
     const laneOffsets = [-roadHalfW * 0.5, 0, roadHalfW * 0.5];
+    const isNightChase = this.level.id === 6;
 
     ctx.save();
+    if (isNightChase && glowEnabled) {
+      ctx.shadowBlur = 12;
+    }
     for (const lx of laneOffsets) {
       const isCenter = lx === 0;
-      ctx.fillStyle = isCenter ? "rgba(255, 184, 0, 0.72)" : "rgba(255, 255, 255, 0.28)";
+      ctx.fillStyle = isNightChase
+        ? isCenter
+          ? "#ff2aa5"
+          : "#00f0ff"
+        : isCenter
+          ? "rgba(255, 184, 0, 0.72)"
+          : "rgba(255, 255, 255, 0.28)";
+      if (isNightChase && glowEnabled) {
+        ctx.shadowColor = ctx.fillStyle;
+      }
       const dashW = isCenter ? 5 : 3;
       for (let y = dashOffset - dashStep; y < height + dashStep; y += dashStep) {
         ctx.fillRect(roadCenterX + lx - dashW * 0.5, y, dashW, 42);
+      }
+    }
+    ctx.restore();
+  }
+
+  #drawNightStreetlights(ctx, height, roadCenterX, roadHalfW, glowEnabled) {
+    const spacing = 320;
+    const offsetY = this.camera.y % spacing;
+
+    ctx.save();
+    for (let y = offsetY - spacing; y < height + spacing; y += spacing) {
+      for (const side of [-1, 1]) {
+        const lx = roadCenterX + side * (roadHalfW + 14);
+        const color = side === -1 ? "#ff2aa5" : "#00f0ff";
+
+        // Volumetric streetlight pool onto the road
+        const poolGrad = ctx.createRadialGradient(lx - side * 24, y, 4, lx - side * 24, y, 95);
+        poolGrad.addColorStop(0, side === -1 ? "rgba(255, 42, 165, 0.22)" : "rgba(0, 240, 255, 0.22)");
+        poolGrad.addColorStop(1, "transparent");
+        ctx.fillStyle = poolGrad;
+        ctx.beginPath();
+        ctx.arc(lx - side * 24, y, 95, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glowing lamp head
+        ctx.fillStyle = color;
+        if (glowEnabled) {
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 16;
+        }
+        ctx.beginPath();
+        ctx.arc(lx, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
       }
     }
     ctx.restore();
@@ -3264,10 +3343,10 @@ class RacingScene {
 
     for (const nt of this.nitroTrails) {
       ctx.globalAlpha = Math.max(0, nt.life * 0.75);
-      ctx.strokeStyle = "#00f0ff";
+      ctx.strokeStyle = nt.color || "#00f0ff";
       ctx.lineWidth = 4;
       if (glowEnabled) {
-        ctx.shadowColor = "#00f0ff";
+        ctx.shadowColor = nt.color || "#00f0ff";
         ctx.shadowBlur = 14;
       }
       ctx.beginPath();
@@ -3362,11 +3441,14 @@ class RacingScene {
     for (const can of this.fuelCans) {
       const bobY = Math.sin(can.phase) * 5;
       const rot = Math.sin(can.phase * 0.7) * 0.24 + (can.magnetized ? time * 4 : 0);
-      const primary = can.isSideRoute ? "#00f0ff" : "#ffb800";
-      const dark = can.isSideRoute ? "#083344" : "#592800";
+      const primary = can.isSideRoute ? "#00f0ff" : can.isHidden ? "#ff2aa5" : "#ffb800";
+      const dark = can.isSideRoute ? "#083344" : can.isHidden ? "#330824" : "#592800";
 
       ctx.save();
       ctx.translate(can.x, can.y + bobY);
+      if (can.isHidden && !can.magnetized) {
+        ctx.globalAlpha = 0.28 + 0.35 * (0.5 + 0.5 * Math.sin(time * 5 + can.phase));
+      }
 
       // Level 4: Wet-asphalt mirror reflection under fuel canister
       if (this.level.id === 4) {
@@ -3535,6 +3617,25 @@ class RacingScene {
         }
         ctx.fillRect(-w * 0.38, h * 0.43, w * 0.24, 4);
         ctx.fillRect(w * 0.14, h * 0.43, w * 0.24, 4);
+
+        // Level 6: Animated Forward Headlights on Night Traffic
+        if (this.level.id === 6) {
+          ctx.shadowBlur = 0;
+          for (const hSide of [-1, 1]) {
+            const hx = hSide * w * 0.28;
+            const hGrad = ctx.createLinearGradient(hx, -h * 0.48, hx, -h * 1.85);
+            hGrad.addColorStop(0, "rgba(190, 240, 255, 0.26)");
+            hGrad.addColorStop(1, "rgba(190, 240, 255, 0)");
+            ctx.fillStyle = hGrad;
+            ctx.beginPath();
+            ctx.moveTo(hx - 3, -h * 0.48);
+            ctx.lineTo(hx + 3, -h * 0.48);
+            ctx.lineTo(hx + 16, -h * 1.85);
+            ctx.lineTo(hx - 16, -h * 1.85);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
       }
 
       ctx.restore();
