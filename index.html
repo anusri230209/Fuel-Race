@@ -119,7 +119,7 @@
           <span class="telemetry-sep" aria-hidden="true">/</span>
           <span class="telemetry-item">DPR: <strong id="canvas-dpr">1.0</strong></span>
           <span class="telemetry-sep" aria-hidden="true">/</span>
-          <span class="telemetry-item">BUILD: <strong>v0.11.0-nitro</strong></span>
+          <span class="telemetry-item">BUILD: <strong>v0.12.0-level1</strong></span>
         </div>
       </footer>
     </div>
@@ -301,6 +301,12 @@
         <span id="route-indicator-text">SHORTCUT AHEAD &bull; 2X FUEL</span>
       </div>
 
+      <!-- Phase 12: Level 1 Beginner Tutorial Banner -->
+      <div id="tutorial-banner" class="tutorial-banner" role="status" aria-live="polite" hidden>
+        <span class="tutorial-badge">TIP</span>
+        <span id="tutorial-text">USE &larr; &rarr; OR A / D TO STEER &bull; COLLECT GLOWING FUEL CANISTERS!</span>
+      </div>
+
       <div class="race-controls-hint" id="race-controls-hint">
         <span>STEER: &larr; &rarr; / A D &bull; ACCEL: &uarr; / W &bull; BRAKE: &darr; / S &bull; DRIFT: SPACE &bull; NITRO: N / E</span>
       </div>
@@ -421,6 +427,36 @@
         <footer class="modal-footer modal-footer--split">
           <button type="button" class="modal-action-btn modal-action-btn--ghost" data-close-modal>CANCEL</button>
           <button type="button" id="btn-confirm-exit" class="modal-action-btn modal-action-btn--danger">STANDBY</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Phase 12: Level Complete / Finish Line Modal -->
+    <div id="modal-victory" class="arcade-modal" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
+      <div class="modal-backdrop"></div>
+      <div class="modal-card victory-card">
+        <header class="modal-header">
+          <div>
+            <p class="modal-kicker" id="victory-kicker">LEVEL 01 COMPLETE</p>
+            <h2 id="victory-title" class="modal-title">FINISH LINE CROSSED!</h2>
+          </div>
+        </header>
+        <div class="modal-body">
+          <div class="victory-stats">
+            <div class="victory-stat">
+              <span>TIME</span>
+              <strong id="victory-time">00:00.0</strong>
+            </div>
+            <div class="victory-stat">
+              <span>SCORE</span>
+              <strong id="victory-score">0</strong>
+            </div>
+          </div>
+          <p class="modal-message" id="victory-msg">Next circuit unlocked! Ready for the next challenge?</p>
+        </div>
+        <footer class="modal-footer modal-footer--split">
+          <button type="button" id="btn-victory-levels" class="modal-action-btn modal-action-btn--ghost">CIRCUITS</button>
+          <button type="button" id="btn-victory-next" class="modal-action-btn">NEXT LEVEL</button>
         </footer>
       </div>
     </div>

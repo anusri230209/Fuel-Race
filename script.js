@@ -126,8 +126,8 @@ const WORLD_DATA = Object.freeze([
     accent: "#00f0ff",
     glow: "rgba(0, 240, 255, 0.48)",
     levels: [
-      { id: 1, name: "MIDNIGHT EXPRESS", difficulty: "ROOKIE", distance: "2.4 KM" },
-      { id: 2, name: "SKYLINE DRIFT", difficulty: "ROOKIE", distance: "2.8 KM" },
+      { id: 1, name: "FIRST DRIVE", difficulty: "ROOKIE", distance: "1.6 KM" },
+      { id: 2, name: "SKYLINE DRIFT", difficulty: "ROOKIE", distance: "2.4 KM" },
       { id: 3, name: "HYPER OVERPASS", difficulty: "PRO", distance: "3.2 KM" },
       { id: 4, name: "LASER TUNNEL", difficulty: "PRO", distance: "3.6 KM" },
       { id: 5, name: "METRO KINGPIN", difficulty: "BOSS", distance: "4.2 KM" },
@@ -371,6 +371,26 @@ class SoundEngine {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.36);
+  }
+
+  playVictory() {
+    const ctx = this.#ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.09;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.08, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.25);
+    });
   }
 }
 
@@ -1566,6 +1586,9 @@ class RacingScene {
     this.fuelSpawnTimer = 0;
     this.trafficSpawnTimer = 0.8;
     this.refuelFlash = 0;
+    this.targetDistancePx = 5120;
+    this.finished = false;
+    this.onFinish = null;
 
     this.sideRoute = {
       active: false,
@@ -1588,6 +1611,8 @@ class RacingScene {
     this.car = car || CAR_ROSTER[0];
     this.world = world || WORLD_DATA[0];
     this.level = level || WORLD_DATA[0].levels[0];
+    this.targetDistancePx = (parseFloat(this.level.distance) || 2.0) * 3200;
+    this.finished = false;
 
     this.player.x = 0;
     this.player.vx = 0;
@@ -1626,8 +1651,11 @@ class RacingScene {
     this.sideRoute.active = false;
     this.sideRoute.entered = false;
     this.sideRoute.cleared = false;
-    this.sideRoute.startDist = 1800;
-    this.sideRoute.nextRouteDist = 1800;
+    const isLevel1 = this.level.id === 1;
+    this.sideRoute.width = isLevel1 ? 146 : 132;
+    this.sideRoute.straightLen = isLevel1 ? 1450 : 1850;
+    this.sideRoute.startDist = isLevel1 ? 1400 : 1800;
+    this.sideRoute.nextRouteDist = this.sideRoute.startDist;
     this.clearInput();
     this.#initScenery();
   }
@@ -1971,8 +1999,27 @@ class RacingScene {
     this.trafficSpawnTimer -= dt;
     if (this.trafficSpawnTimer <= 0) {
       this.#spawnTrafficEntity(roadHalfW, height);
-      const levelFactor = Math.max(0.68, 1.18 - (this.level.id - 1) * 0.025);
-      this.trafficSpawnTimer = levelFactor + Math.random() * 0.55;
+      if (this.level.id === 1) {
+        this.trafficSpawnTimer = 1.75 + Math.random() * 0.65;
+      } else {
+        const levelFactor = Math.max(0.68, 1.18 - (this.level.id - 1) * 0.025);
+        this.trafficSpawnTimer = levelFactor + Math.random() * 0.55;
+      }
+    }
+
+    // 9. Check Finish Line Crossing
+    if (!this.finished && this.player.distancePx >= this.targetDistancePx) {
+      this.finished = true;
+      this.player.nitroActive = false;
+      this.sound.playVictory();
+      if (typeof this.onFinish === "function") {
+        this.onFinish({
+          time: this.raceTime,
+          score: this.player.score,
+          level: this.level,
+          world: this.world,
+        });
+      }
     }
 
     const playerHitW = this.player.width * 0.78;
@@ -2005,8 +2052,10 @@ class RacingScene {
   }
 
   #spawnTrafficEntity(roadHalfW, height) {
-    // Keep road fair and never overcrowded (max 5 active entities)
-    if (this.traffic.length >= 5) return;
+    // Keep road fair and never overcrowded
+    const isLevel1 = this.level.id === 1;
+    const maxActive = isLevel1 ? 3 : 5;
+    if (this.traffic.length >= maxActive) return;
 
     const lanes = [-roadHalfW * 0.72, -roadHalfW * 0.24, roadHalfW * 0.24, roadHalfW * 0.72];
     const spawnY = -height * 0.88;
@@ -2015,7 +2064,7 @@ class RacingScene {
     const blockedCount = lanes.filter((lx) =>
       this.traffic.some((t) => Math.abs(t.x - lx) < 28 && Math.abs(t.y - spawnY) < 240)
     ).length;
-    if (blockedCount >= 3) return;
+    if (blockedCount >= (isLevel1 ? 2 : 3)) return;
 
     const availableLanes = lanes.filter(
       (lx) => !this.traffic.some((t) => Math.abs(t.x - lx) < 28 && Math.abs(t.y - spawnY) < 220)
@@ -2023,7 +2072,8 @@ class RacingScene {
     if (availableLanes.length === 0) return;
 
     const laneX = availableLanes[Math.floor(Math.random() * availableLanes.length)];
-    const arch = TRAFFIC_ARCHETYPES[Math.floor(Math.random() * TRAFFIC_ARCHETYPES.length)];
+    const pool = isLevel1 ? TRAFFIC_ARCHETYPES.slice(0, 3) : TRAFFIC_ARCHETYPES;
+    const arch = pool[Math.floor(Math.random() * pool.length)];
 
     this.traffic.push({
       x: laneX,
@@ -2298,9 +2348,10 @@ class RacingScene {
     // 1. Colorful World Ground Terrain
     this.#drawTerrain(ctx, width, height, roadCenterX, roadHalfW);
 
-    // 2. Detailed Scrolling Top-Down Road & Curbs
+    // 2. Detailed Scrolling Top-Down Road & Curbs + Animated Finish Line
     this.#drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled);
     this.#drawSideRoute(ctx, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
+    this.#drawFinishLine(ctx, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
 
     // 3. Animated Roadside Scenery
     this.#drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled);
@@ -2335,6 +2386,26 @@ class RacingScene {
   }
 
   #drawTerrain(ctx, width, height, roadCenterX, roadHalfW) {
+    if (this.level.id === 1) {
+      // Level 1: Sunlit Countryside Meadow
+      ctx.fillStyle = "#144225";
+      ctx.fillRect(0, 0, width, height);
+
+      const stripeH = 120;
+      const offsetY = this.camera.y % (stripeH * 2);
+      ctx.fillStyle = "#194f2d";
+      for (let y = offsetY - stripeH * 2; y < height + stripeH; y += stripeH * 2) {
+        ctx.fillRect(0, y, width, stripeH);
+      }
+
+      // Warm dirt/gravel countryside shoulder
+      const apronW = 28;
+      ctx.fillStyle = "#3a2e20";
+      ctx.fillRect(roadCenterX - roadHalfW - apronW, 0, apronW, height);
+      ctx.fillRect(roadCenterX + roadHalfW, 0, apronW, height);
+      return;
+    }
+
     const { theme, accent } = this.world;
     const bgMap = {
       metropolis: "#060b16",
@@ -2489,7 +2560,56 @@ class RacingScene {
     ctx.restore();
   }
 
+  #drawFinishLine(ctx, roadCenterX, carScreenY, roadHalfW, time, glowEnabled) {
+    const finishScreenY = carScreenY - (this.targetDistancePx - this.player.distancePx);
+    if (finishScreenY < -80 || finishScreenY > carScreenY + 300) return;
+
+    ctx.save();
+    const cols = 12;
+    const rows = 2;
+    const cellW = (roadHalfW * 2) / cols;
+    const cellH = 14;
+
+    // Animated checkered strip
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#0b0f1a";
+        ctx.fillRect(
+          roadCenterX - roadHalfW + c * cellW,
+          finishScreenY - cellH + r * cellH,
+          cellW + 0.5,
+          cellH
+        );
+      }
+    }
+
+    // Glowing finish arch line & waving side beacons
+    ctx.strokeStyle = "#00e676";
+    ctx.lineWidth = 3;
+    if (glowEnabled) {
+      ctx.shadowColor = "#00e676";
+      ctx.shadowBlur = 18;
+    }
+    ctx.strokeRect(roadCenterX - roadHalfW, finishScreenY - cellH, roadHalfW * 2, cellH * rows);
+
+    for (const side of [-1, 1]) {
+      const fx = roadCenterX + side * (roadHalfW + 16);
+      const wave = Math.sin(time * 8) * 4;
+      ctx.fillStyle = "#00e676";
+      ctx.beginPath();
+      ctx.arc(fx, finishScreenY + wave * 0.25, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 14px Orbitron, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("FINISH", roadCenterX, finishScreenY - cellH - 10);
+    ctx.restore();
+  }
+
   #drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled) {
+    const isCountryside = this.level.id === 1;
     const { theme, accent } = this.world;
 
     for (const item of this.scenery) {
@@ -2501,6 +2621,43 @@ class RacingScene {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(s, s);
+
+      if (isCountryside) {
+        if (item.kind === 0) {
+          // Lush countryside tree
+          ctx.fillStyle = "#0b2e16";
+          ctx.beginPath();
+          ctx.arc(3, 4, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#1f7a3d";
+          ctx.beginPath();
+          ctx.arc(0, 0, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#34b35c";
+          ctx.beginPath();
+          ctx.arc(-4, -4, 11, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (item.kind === 1) {
+          // Cozy countryside barn / cabin roof
+          ctx.fillStyle = "#8f2424";
+          ctx.fillRect(-16, -12, 32, 24);
+          ctx.fillStyle = "#e8d5b7";
+          ctx.fillRect(-16, -2, 32, 3);
+        } else {
+          // Wildflower patch
+          ctx.fillStyle = "#ffd54f";
+          ctx.beginPath();
+          ctx.arc(-6, -4, 4, 0, Math.PI * 2);
+          ctx.arc(6, 4, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ff80ab";
+          ctx.beginPath();
+          ctx.arc(5, -5, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
 
       if (theme === "metropolis") {
         // Neon streetlamp / cyber tower
@@ -2956,7 +3113,9 @@ class FuelRushApp {
 
     this.settingsModal = document.getElementById("modal-settings");
     this.exitModal = document.getElementById("modal-exit");
+    this.victoryModal = document.getElementById("modal-victory");
     this.toastEl = document.getElementById("arcade-toast");
+    this.tutorialTimer = null;
 
     const savedCarIdx = this.#loadSavedCarIndex();
     const highestUnlocked = this.#loadHighestUnlockedLevel();
@@ -2999,6 +3158,8 @@ class FuelRushApp {
 
     window.FUEL_RUSH_SELECTED_CAR = this.state.selectedCar;
     window.FUEL_RUSH_UNLOCK_NEXT = () => this.#unlockNextLevel();
+
+    this.racingScene.onFinish = (result) => this.#handleLevelComplete(result);
 
     this.#buildCarDots();
     this.#buildWorldTabs();
@@ -3262,6 +3423,26 @@ class FuelRushApp {
         this.state.standby ? "CABINET IN STANDBY MODE — PRESS PLAY TO RESUME" : "SYSTEM ONLINE"
       );
     });
+
+    // Victory Modal Navigation
+    document.getElementById("btn-victory-levels")?.addEventListener("click", () => {
+      this.sound.playClick();
+      this.#closeModals();
+      this.racingScene.clearInput();
+      this.#setScreen("levels");
+    });
+
+    document.getElementById("btn-victory-next")?.addEventListener("click", () => {
+      this.sound.playIgnition();
+      this.#closeModals();
+      const nextId = Math.min(20, this.racingScene.level.id + 1);
+      const nextLevel = this.#findLevelById(nextId);
+      const nextWorldIdx = Math.max(0, WORLD_DATA.findIndex((w) => w.levels.some((l) => l.id === nextId)));
+      this.state.activeWorldIndex = nextWorldIdx;
+      this.#saveSelectedLevel(nextId);
+      this.#syncLevelUI();
+      this.#startRace(this.state.selectedCar, WORLD_DATA[nextWorldIdx], nextLevel);
+    });
   }
 
   #handleMenuAction(action) {
@@ -3314,7 +3495,55 @@ class FuelRushApp {
       setTimeout(() => hintEl.classList.add("is-faded"), 4200);
     }
 
+    // Level 1: Beginner Tutorial Instructions
+    const tutBanner = document.getElementById("tutorial-banner");
+    const tutText = document.getElementById("tutorial-text");
+    clearTimeout(this.tutorialTimer);
+    if (tutBanner && tutText) {
+      if (level.id === 1) {
+        const tips = [
+          "1/3 • USE ← → OR A / D TO STEER SMOOTHLY",
+          "2/3 • COLLECT GLOWING FUEL CANISTERS TO STAY FUELED",
+          "3/3 • TAKE THE CYAN SIDE ROUTE FOR 2X FUEL & BONUS POINTS!",
+        ];
+        tutText.textContent = tips[0];
+        tutBanner.hidden = false;
+        this.tutorialTimer = setTimeout(() => {
+          tutText.textContent = tips[1];
+          this.tutorialTimer = setTimeout(() => {
+            tutText.textContent = tips[2];
+            this.tutorialTimer = setTimeout(() => {
+              tutBanner.hidden = true;
+            }, 3800);
+          }, 3500);
+        }, 3500);
+      } else {
+        tutBanner.hidden = true;
+      }
+    }
+
     this.#setScreen("race");
+  }
+
+  #handleLevelComplete({ time, score, level }) {
+    if (level.id >= this.state.highestUnlockedLevel && level.id < 20) {
+      this.#unlockNextLevel();
+    }
+
+    const mins = String(Math.floor(time / 60)).padStart(2, "0");
+    const secs = String(Math.floor(time % 60)).padStart(2, "0");
+    const tenths = Math.floor((time % 1) * 10);
+
+    const kickerEl = document.getElementById("victory-kicker");
+    const timeEl = document.getElementById("victory-time");
+    const scoreEl = document.getElementById("victory-score");
+    const nextBtn = document.getElementById("btn-victory-next");
+    if (kickerEl) kickerEl.textContent = `LEVEL ${String(level.id).padStart(2, "0")} • ${level.name} COMPLETE`;
+    if (timeEl) timeEl.textContent = `${mins}:${secs}.${tenths}`;
+    if (scoreEl) scoreEl.textContent = String(score);
+    if (nextBtn) nextBtn.hidden = level.id >= 20;
+
+    if (this.victoryModal) this.victoryModal.hidden = false;
   }
 
   #findLevelById(levelId) {
@@ -3490,6 +3719,7 @@ class FuelRushApp {
   #closeModals() {
     if (this.settingsModal) this.settingsModal.hidden = true;
     if (this.exitModal) this.exitModal.hidden = true;
+    if (this.victoryModal) this.victoryModal.hidden = true;
   }
 
   #showToast(message) {
