@@ -4958,6 +4958,10 @@ class FuelRushApp {
     this.victoryModal = document.getElementById("modal-victory");
     this.gameOverModal = document.getElementById("modal-gameover");
     this.creditsModal = document.getElementById("modal-credits");
+    this.confettiCanvas = document.getElementById("confetti-canvas");
+    this.victoryBanner = document.getElementById("victory-banner");
+    this.confettiRaf = null;
+    this.confettiBannerTimer = null;
     this.toastEl = document.getElementById("arcade-toast");
     this.tutorialTimer = null;
 
@@ -5415,6 +5419,7 @@ class FuelRushApp {
         clearTimeout(this.victoryTimer);
         clearTimeout(this.introTimer);
         clearTimeout(this.hintTimer);
+        this.#stopGoldenConfetti();
         this.racingScene.paused = true;
         const intro = document.getElementById("level-intro");
         if (intro) intro.hidden = true;
@@ -5565,7 +5570,7 @@ class FuelRushApp {
           ? "FINAL VICTORY • ALL 20 LEVELS COMPLETE"
           : `LEVEL ${String(level.id).padStart(2, "0")} • ${level.name} COMPLETE`;
     }
-    if (titleEl) titleEl.textContent = level.id === 20 ? "ULTIMATE FUEL RUSH CHAMPION!" : "FINISH LINE CROSSED!";
+    if (titleEl) titleEl.textContent = level.id === 20 ? "ULTIMATE FUEL RUSH CHAMPION!" : "LEVEL COMPLETED!";
     if (msgEl) {
       msgEl.textContent =
         level.id === 20
@@ -5577,6 +5582,9 @@ class FuelRushApp {
     if (prevBtn) prevBtn.hidden = level.id <= 1;
     if (nextBtn) nextBtn.hidden = level.id >= 20;
 
+    // Trigger immediate golden confetti celebration & center LEVEL COMPLETED banner
+    this.#startGoldenConfetti(level);
+
     // Show short on-track victory animation before displaying the Victory modal
     clearTimeout(this.victoryTimer);
     this.victoryTimer = setTimeout(() => {
@@ -5586,9 +5594,248 @@ class FuelRushApp {
     }, 850);
   }
 
+  #startGoldenConfetti(level) {
+    this.#stopGoldenConfetti();
+
+    // Animated center banner
+    if (this.victoryBanner) {
+      const bannerKicker = document.getElementById("victory-banner-kicker");
+      const bannerTitle = document.getElementById("victory-banner-title");
+      if (bannerKicker) {
+        bannerKicker.textContent =
+          level.id === 20 ? "ALL 20 CIRCUITS CONQUERED" : `LEVEL ${String(level.id).padStart(2, "0")} CLEARED`;
+      }
+      if (bannerTitle) {
+        bannerTitle.textContent = level.id === 20 ? "FINAL VICTORY!" : "LEVEL COMPLETED!";
+      }
+      this.victoryBanner.hidden = false;
+      this.victoryBanner.style.animation = "none";
+      void this.victoryBanner.offsetWidth;
+      this.victoryBanner.style.animation = "";
+      this.confettiBannerTimer = setTimeout(() => {
+        if (this.victoryBanner) this.victoryBanner.hidden = true;
+      }, 1350);
+    }
+
+    const canvas = this.confettiCanvas;
+    if (!canvas || typeof canvas.getContext !== "function") return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = window.innerWidth || 390;
+    const height = window.innerHeight || 844;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const goldPalette = [
+      "#FFF8DC",
+      "#FCE38A",
+      "#F6C445",
+      "#E5AA32",
+      "#D49422",
+      "#B8860B",
+      "#FFE680",
+    ];
+    const shapes = ["rect", "ribbon", "diamond", "circle"];
+    const pieces = [];
+    const burstCount = width < 600 ? 75 : 95;
+    const fallCount = width < 600 ? 115 : 145;
+    const cx = width * 0.5;
+    const cy = height * 0.44;
+
+    for (let i = 0; i < burstCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 170 + Math.random() * 440;
+      pieces.push({
+        x: cx + (Math.random() - 0.5) * 24,
+        y: cy + (Math.random() - 0.5) * 24,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 120,
+        gravity: 340 + Math.random() * 140,
+        drag: 0.985,
+        w: 5 + Math.random() * 6,
+        h: 7 + Math.random() * 9,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 9,
+        tilt: Math.random() * Math.PI * 2,
+        tiltSpeed: 4 + Math.random() * 7,
+        swayPhase: Math.random() * Math.PI * 2,
+        swayAmp: 18 + Math.random() * 34,
+        color: goldPalette[i % goldPalette.length],
+        shape: shapes[i % shapes.length],
+        shimmer: Math.random() > 0.45,
+      });
+    }
+
+    for (let i = 0; i < fallCount; i++) {
+      pieces.push({
+        x: Math.random() * width,
+        y: -20 - Math.random() * height * 0.45,
+        vx: (Math.random() - 0.5) * 55,
+        vy: 150 + Math.random() * 230,
+        gravity: 55 + Math.random() * 45,
+        drag: 0.996,
+        w: 4.5 + Math.random() * 6.5,
+        h: 6 + Math.random() * 10,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 7,
+        tilt: Math.random() * Math.PI * 2,
+        tiltSpeed: 3.5 + Math.random() * 6.5,
+        swayPhase: Math.random() * Math.PI * 2,
+        swayAmp: 22 + Math.random() * 40,
+        color: goldPalette[(i + 2) % goldPalette.length],
+        shape: shapes[(i + 1) % shapes.length],
+        shimmer: Math.random() > 0.35,
+      });
+    }
+
+    const sparkles = [];
+    const sparkleCount = width < 600 ? 34 : 50;
+    for (let i = 0; i < sparkleCount; i++) {
+      sparkles.push({
+        x: Math.random() * width,
+        y: Math.random() * height * 0.85,
+        size: 3 + Math.random() * 5,
+        phase: Math.random() * Math.PI * 2,
+        speed: 4 + Math.random() * 6,
+        vy: 20 + Math.random() * 45,
+      });
+    }
+
+    const durationMs = 3800;
+    const fadeStartMs = 2300;
+    const startTime = performance.now();
+    let prevTime = startTime;
+
+    const tick = (now) => {
+      const elapsed = now - startTime;
+      if (elapsed >= durationMs) {
+        this.#stopGoldenConfetti();
+        return;
+      }
+      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+
+      const globalAlpha =
+        elapsed < fadeStartMs
+          ? 1
+          : Math.max(0, 1 - (elapsed - fadeStartMs) / (durationMs - fadeStartMs));
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Subtle golden light aura at center
+      const auraAlpha = globalAlpha * (elapsed < 700 ? (elapsed / 700) * 0.28 : 0.28 * Math.max(0, 1 - (elapsed - 700) / 1800));
+      if (auraAlpha > 0.01) {
+        const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(width, height) * 0.45);
+        grad.addColorStop(0, `rgba(255, 232, 145, ${auraAlpha})`);
+        grad.addColorStop(0.45, `rgba(229, 170, 50, ${auraAlpha * 0.45})`);
+        grad.addColorStop(1, "rgba(212, 168, 83, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      // Update & draw golden confetti pieces
+      for (const p of pieces) {
+        p.vx *= Math.pow(p.drag, dt * 60);
+        p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.gravity * dt;
+        p.swayPhase += dt * 3.2;
+        p.x += (p.vx + Math.sin(p.swayPhase) * p.swayAmp) * dt;
+        p.y += p.vy * dt;
+        p.rot += p.rotSpeed * dt;
+        p.tilt += p.tiltSpeed * dt;
+
+        if (p.y > height + 30) continue;
+
+        const flipScale = Math.max(0.18, Math.abs(Math.cos(p.tilt)));
+        ctx.save();
+        ctx.globalAlpha = globalAlpha * (p.shimmer ? 0.72 + 0.28 * flipScale : 0.9);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.scale(1, flipScale);
+        ctx.fillStyle = p.color;
+
+        if (p.shimmer) {
+          ctx.shadowColor = "rgba(255, 224, 115, 0.7)";
+          ctx.shadowBlur = 6;
+        }
+
+        if (p.shape === "circle") {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.w * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.shape === "diamond") {
+          ctx.beginPath();
+          ctx.moveTo(0, -p.h * 0.55);
+          ctx.lineTo(p.w * 0.55, 0);
+          ctx.lineTo(0, p.h * 0.55);
+          ctx.lineTo(-p.w * 0.55, 0);
+          ctx.closePath();
+          ctx.fill();
+        } else if (p.shape === "ribbon") {
+          ctx.fillRect(-p.w * 0.35, -p.h * 0.75, p.w * 0.7, p.h * 1.5);
+        } else {
+          ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h * 0.72);
+        }
+        ctx.restore();
+      }
+
+      // Draw glowing golden sparkles
+      for (const s of sparkles) {
+        s.phase += s.speed * dt;
+        s.y += s.vy * dt;
+        const twinkle = Math.max(0, Math.sin(s.phase));
+        if (twinkle <= 0.05) continue;
+        ctx.save();
+        ctx.globalAlpha = globalAlpha * twinkle * 0.95;
+        ctx.translate(s.x, s.y);
+        ctx.fillStyle = "#FFF7CC";
+        ctx.shadowColor = "#FACC15";
+        ctx.shadowBlur = 12;
+        const r = s.size * (0.65 + twinkle * 0.55);
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * 0.24, -r * 0.24);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(r * 0.24, r * 0.24);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r * 0.24, r * 0.24);
+        ctx.lineTo(-r, 0);
+        ctx.lineTo(-r * 0.24, -r * 0.24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      this.confettiRaf = requestAnimationFrame(tick);
+    };
+
+    this.confettiRaf = requestAnimationFrame(tick);
+  }
+
+  #stopGoldenConfetti() {
+    if (this.confettiRaf) {
+      cancelAnimationFrame(this.confettiRaf);
+      this.confettiRaf = null;
+    }
+    clearTimeout(this.confettiBannerTimer);
+    this.confettiBannerTimer = null;
+    if (this.victoryBanner) {
+      this.victoryBanner.hidden = true;
+    }
+    if (this.confettiCanvas && typeof this.confettiCanvas.getContext === "function") {
+      const ctx = this.confettiCanvas.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, this.confettiCanvas.width, this.confettiCanvas.height);
+      }
+    }
+  }
+
   #handleGameOver({ reason, level, score, distancePx }) {
     clearTimeout(this.victoryTimer);
     clearTimeout(this.tutorialTimer);
+    this.#stopGoldenConfetti();
     const kickerEl = document.getElementById("gameover-kicker");
     const titleEl = document.getElementById("gameover-title");
     const msgEl = document.getElementById("gameover-msg");
@@ -5782,6 +6029,7 @@ class FuelRushApp {
   }
 
   #closeModals() {
+    this.#stopGoldenConfetti();
     if (this.settingsModal) this.settingsModal.hidden = true;
     if (this.exitModal) this.exitModal.hidden = true;
     if (this.victoryModal) this.victoryModal.hidden = true;
