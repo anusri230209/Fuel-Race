@@ -142,7 +142,7 @@ const WORLD_DATA = Object.freeze([
     glow: "rgba(255, 184, 0, 0.52)",
     levels: [
       { id: 6, name: "NIGHT CHASE", difficulty: "PRO", distance: "3.0 KM" },
-      { id: 7, name: "RED MESA SPRINT", difficulty: "PRO", distance: "3.4 KM" },
+      { id: 7, name: "MOUNTAIN CLIMB", difficulty: "ELITE", distance: "3.4 KM" },
       { id: 8, name: "SUNSET GORGE", difficulty: "ELITE", distance: "3.8 KM" },
       { id: 9, name: "SCORCHED HIGHWAY", difficulty: "ELITE", distance: "4.2 KM" },
       { id: 10, name: "CANYON APEX", difficulty: "BOSS", distance: "4.8 KM" },
@@ -1616,6 +1616,17 @@ class RacingScene {
     this.puddles = [];
     this.waterSplashes = [];
     this.dustTrails = [];
+    this.fallingRocks = [];
+    this.rockSpawnTimer = 1.6;
+    this.fallingRocks = [];
+    this.rockSpawnTimer = 1.6;
+    this.clouds = Array.from({ length: 8 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 45 + Math.random() * 55,
+      speed: 0.015 + Math.random() * 0.02,
+      alpha: 0.14 + Math.random() * 0.14,
+    }));
     this.dustTrails = [];
     this.sandParticles = Array.from({ length: 70 }, () => ({
       x: Math.random(),
@@ -1700,6 +1711,17 @@ class RacingScene {
     this.puddles = [];
     this.waterSplashes = [];
     this.dustTrails = [];
+    this.fallingRocks = [];
+    this.rockSpawnTimer = 1.6;
+    this.fallingRocks = [];
+    this.rockSpawnTimer = 1.6;
+    this.clouds = Array.from({ length: 8 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 45 + Math.random() * 55,
+      speed: 0.015 + Math.random() * 0.02,
+      alpha: 0.14 + Math.random() * 0.14,
+    }));
     this.dustTrails = [];
     this.sandParticles = Array.from({ length: 70 }, () => ({
       x: Math.random(),
@@ -1841,6 +1863,11 @@ class RacingScene {
     }
 
     this.player.x += this.player.vx * dt;
+    if (this.level.id === 7) {
+      // Gentle centrifugal push on sharp mountain switchbacks
+      const slope = this.#getMountainCurveSlope(this.player.distancePx);
+      this.player.x -= slope * this.player.speed * dt * 0.42;
+    }
     this.player.distancePx += this.player.speed * dt;
     this.camera.y = this.player.distancePx;
 
@@ -2240,6 +2267,42 @@ class RacingScene {
         if (d.life <= 0) this.dustTrails.splice(i, 1);
       }
     }
+
+    // 12. Level 7: Mountain Clouds & Falling Rock Obstacles
+    if (this.level.id === 7) {
+      for (const cl of this.clouds) {
+        cl.x += cl.speed * dt;
+        cl.y += (this.player.speed * 0.00018) * dt;
+        if (cl.x > 1.15) cl.x = -0.15;
+        if (cl.y > 1.15) cl.y = -0.15;
+      }
+
+      this.rockSpawnTimer -= dt;
+      if (this.rockSpawnTimer <= 0) {
+        this.fallingRocks.push({
+          x: (Math.random() - 0.5) * (roadHalfW * 1.4),
+          y: -height * 0.72,
+          fallProgress: 0,
+          radius: 19 + Math.random() * 6,
+        });
+        this.rockSpawnTimer = 1.45 + Math.random() * 0.95;
+      }
+
+      for (let i = this.fallingRocks.length - 1; i >= 0; i--) {
+        const rk = this.fallingRocks[i];
+        rk.y += this.player.speed * dt;
+        rk.fallProgress = Math.min(1, rk.fallProgress + dt * 1.15);
+
+        if (rk.fallProgress >= 0.85 && Math.abs(this.player.x - rk.x) < rk.radius + 18 && Math.abs(rk.y) < rk.radius + 32) {
+          this.#handleTrafficCollision({ x: rk.x, y: rk.y, w: rk.radius * 2, h: rk.radius * 2, kind: "rock" });
+          this.fallingRocks.splice(i, 1);
+          continue;
+        }
+        if (rk.y > height * 0.48) {
+          this.fallingRocks.splice(i, 1);
+        }
+      }
+    }
   }
 
   #spawnTrafficEntity(roadHalfW, height) {
@@ -2361,9 +2424,12 @@ class RacingScene {
   }
 
   #spawnFuelCanister(roadHalfW, height) {
-    const isSideRoute = Math.random() < 0.36;
+    const isSideRoute = Math.random() < 0.36 || this.level.id === 7;
     let x;
-    if (isSideRoute) {
+    if (this.level.id === 7) {
+      const side = Math.random() > 0.5 ? 1 : -1;
+      x = side * (roadHalfW - 26);
+    } else if (isSideRoute) {
       const side = Math.random() > 0.5 ? 1 : -1;
       x = side * (roadHalfW - 36);
     } else {
@@ -2447,7 +2513,18 @@ class RacingScene {
   }
 
   #getRoadHalfWidth(width) {
+    if (this.level && this.level.id === 7) {
+      return Math.min(width * 0.25, 178);
+    }
     return Math.min(width * 0.34, 245);
+  }
+
+  #getMountainCurveOffset(dist) {
+    return Math.sin(dist * 0.0022) * 112 + Math.sin(dist * 0.0049) * 38;
+  }
+
+  #getMountainCurveSlope(dist) {
+    return 0.0022 * 112 * Math.cos(dist * 0.0022) + 0.0049 * 38 * Math.cos(dist * 0.0049);
   }
 
   #getSideRouteExtraAt(dist) {
@@ -2594,8 +2671,12 @@ class RacingScene {
     this.#drawTerrain(ctx, width, height, roadCenterX, roadHalfW);
 
     // 2. Detailed Scrolling Top-Down Road & Curbs + Animated Finish Line
-    this.#drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled);
-    this.#drawSideRoute(ctx, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
+    if (this.level.id === 7) {
+      this.#drawMountainRoad(ctx, width, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
+    } else {
+      this.#drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled);
+      this.#drawSideRoute(ctx, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
+    }
     this.#drawFinishLine(ctx, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
 
     // 3. Animated Roadside Scenery & Level-Specific Lighting
@@ -2606,7 +2687,7 @@ class RacingScene {
       this.#drawNightStreetlights(ctx, height, roadCenterX, roadHalfW, glowEnabled);
     }
 
-    // 4. Fuel Canisters, Puddles, Traffic, Exhaust & Pickup Bursts
+    // 4. Fuel Canisters, Puddles, Traffic, Falling Rocks, Exhaust & Pickup Bursts
     ctx.save();
     ctx.translate(roadCenterX, carScreenY);
     if (this.level.id === 4) {
@@ -2615,6 +2696,9 @@ class RacingScene {
     this.#drawParticles(ctx, glowEnabled);
     this.#drawFuelCanisters(ctx, time, glowEnabled);
     this.#drawTraffic(ctx, time, glowEnabled);
+    if (this.level.id === 7) {
+      this.#drawFallingRocks(ctx);
+    }
 
     // 5. Player Car (Top-Down)
     this.#drawTopDownCar(ctx, glowEnabled, time);
@@ -2661,6 +2745,19 @@ class RacingScene {
     // 8. Level 5: Desert Sandstorm & Heat-Wave Mirage Effects
     if (this.level.id === 5) {
       this.#drawDesertEffects(ctx, width, height, time);
+    }
+
+    // 9. Level 7: Drifting Mountain Clouds
+    if (this.level.id === 7) {
+      ctx.save();
+      for (const cl of this.clouds) {
+        ctx.fillStyle = `rgba(225, 240, 255, ${cl.alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(cl.x * width, cl.y * height, cl.r, 0, Math.PI * 2);
+        ctx.arc(cl.x * width + cl.r * 0.55, cl.y * height + 8, cl.r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 
@@ -2765,6 +2862,17 @@ class RacingScene {
       return;
     }
 
+    if (this.level.id === 7) {
+      // Level 7: Dramatic Alpine Cliff Chasm
+      const cliffGrad = ctx.createLinearGradient(0, 0, width, 0);
+      cliffGrad.addColorStop(0, "#0b1324");
+      cliffGrad.addColorStop(0.5, "#1b283f");
+      cliffGrad.addColorStop(1, "#0b1324");
+      ctx.fillStyle = cliffGrad;
+      ctx.fillRect(0, 0, width, height);
+      return;
+    }
+
     const { theme, accent } = this.world;
     const bgMap = {
       metropolis: "#060b16",
@@ -2794,6 +2902,106 @@ class RacingScene {
     ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
     ctx.fillRect(roadCenterX - roadHalfW - apronW, 0, apronW, height);
     ctx.fillRect(roadCenterX + roadHalfW, 0, apronW, height);
+  }
+
+  #drawMountainRoad(ctx, width, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled) {
+    const step = 20;
+    const baseCurve = this.#getMountainCurveOffset(this.player.distancePx);
+    const pts = [];
+    for (let y = -step; y <= height + step; y += step) {
+      const dist = this.player.distancePx + (carScreenY - y);
+      const cx = roadCenterX + (this.#getMountainCurveOffset(dist) - baseCurve);
+      pts.push({ y, cx, dist });
+    }
+
+    ctx.save();
+    // Winding mountain asphalt
+    ctx.fillStyle = "#1a2232";
+    ctx.beginPath();
+    ctx.moveTo(pts[0].cx - roadHalfW, pts[0].y);
+    for (const p of pts) ctx.lineTo(p.cx - roadHalfW, p.y);
+    for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i].cx + roadHalfW, pts[i].y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing mountain cliffside guardrails
+    ctx.strokeStyle = "#ffb800";
+    ctx.lineWidth = 4;
+    if (glowEnabled) {
+      ctx.shadowColor = "#ffb800";
+      ctx.shadowBlur = 10;
+    }
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        const x = p.cx + side * roadHalfW;
+        if (idx === 0) ctx.moveTo(x, p.y);
+        else ctx.lineTo(x, p.y);
+      });
+      ctx.stroke();
+    }
+
+    // Center dashed line following the curve
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 3;
+    for (const p of pts) {
+      if (Math.floor(p.dist / 64) % 2 === 0) {
+        ctx.beginPath();
+        ctx.moveTo(p.cx, p.y);
+        ctx.lineTo(p.cx, p.y + step * 0.8);
+        ctx.stroke();
+      }
+    }
+
+    // Animated Mountain Waterfalls cascading alongside cliff edges
+    const wfSpacing = 620;
+    const wfOffset = this.camera.y % wfSpacing;
+    for (let wy = wfOffset - wfSpacing; wy < height + wfSpacing; wy += wfSpacing) {
+      const dist = this.player.distancePx + (carScreenY - wy);
+      const cx = roadCenterX + (this.#getMountainCurveOffset(dist) - baseCurve);
+      const wfX = cx - roadHalfW - 75;
+      const wfGrad = ctx.createLinearGradient(wfX - 35, wy, wfX + 25, wy);
+      wfGrad.addColorStop(0, "rgba(0, 210, 255, 0.15)");
+      wfGrad.addColorStop(0.5, "rgba(150, 245, 255, 0.72)");
+      wfGrad.addColorStop(1, "rgba(255, 255, 255, 0.85)");
+      ctx.fillStyle = wfGrad;
+      ctx.fillRect(wfX - 35, wy - 28, 60, 56);
+
+      // Waterfall mist foam
+      const foamR = 14 + Math.sin(time * 8 + wy) * 4;
+      ctx.fillStyle = "rgba(220, 250, 255, 0.55)";
+      ctx.beginPath();
+      ctx.arc(wfX + 24, wy, foamR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  #drawFallingRocks(ctx) {
+    ctx.save();
+    for (const rk of this.fallingRocks) {
+      // Warning target ring on the asphalt
+      ctx.strokeStyle = "#ff2a55";
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.arc(rk.x, rk.y, rk.radius * (1.5 - rk.fallProgress * 0.5), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Falling boulder scaling down into place
+      const scale = 2.1 - rk.fallProgress * 1.1;
+      const drawY = rk.y - (1 - rk.fallProgress) * 95;
+      ctx.globalAlpha = 0.4 + rk.fallProgress * 0.6;
+      ctx.fillStyle = "#5c4b42";
+      ctx.strokeStyle = "#ffb800";
+      ctx.beginPath();
+      ctx.arc(rk.x, drawY, rk.radius * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   #drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled) {
@@ -3143,6 +3351,33 @@ class RacingScene {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(s, s);
+
+      if (this.level.id === 7) {
+        // Level 7: Snow-Dusted Alpine Peaks & Pine Trees
+        if (item.kind === 0) {
+          ctx.fillStyle = "#2b3d59";
+          ctx.beginPath();
+          ctx.moveTo(-26, 18);
+          ctx.lineTo(0, -24);
+          ctx.lineTo(26, 18);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#e6f4ff";
+          ctx.beginPath();
+          ctx.moveTo(-9, -9);
+          ctx.lineTo(0, -24);
+          ctx.lineTo(9, -9);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillStyle = "#165239";
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
 
       if (isDesert) {
         if (item.kind === 0) {
