@@ -143,7 +143,7 @@ const WORLD_DATA = Object.freeze([
     levels: [
       { id: 6, name: "NIGHT CHASE", difficulty: "PRO", distance: "3.0 KM" },
       { id: 7, name: "MOUNTAIN CLIMB", difficulty: "ELITE", distance: "3.4 KM" },
-      { id: 8, name: "SUNSET GORGE", difficulty: "ELITE", distance: "3.8 KM" },
+      { id: 8, name: "FOREST RUN", difficulty: "ELITE", distance: "3.8 KM" },
       { id: 9, name: "SCORCHED HIGHWAY", difficulty: "ELITE", distance: "4.2 KM" },
       { id: 10, name: "CANYON APEX", difficulty: "BOSS", distance: "4.8 KM" },
     ],
@@ -1627,6 +1627,14 @@ class RacingScene {
       speed: 0.015 + Math.random() * 0.02,
       alpha: 0.14 + Math.random() * 0.14,
     }));
+    this.forestLeaves = Array.from({ length: 34 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      size: 3.5 + Math.random() * 3.5,
+      speedY: 0.12 + Math.random() * 0.14,
+      phase: Math.random() * Math.PI * 2,
+      color: Math.random() > 0.45 ? "#ffb800" : Math.random() > 0.5 ? "#ff7043" : "#66bb6a",
+    }));
     this.dustTrails = [];
     this.sandParticles = Array.from({ length: 70 }, () => ({
       x: Math.random(),
@@ -1721,6 +1729,14 @@ class RacingScene {
       r: 45 + Math.random() * 55,
       speed: 0.015 + Math.random() * 0.02,
       alpha: 0.14 + Math.random() * 0.14,
+    }));
+    this.forestLeaves = Array.from({ length: 34 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      size: 3.5 + Math.random() * 3.5,
+      speedY: 0.12 + Math.random() * 0.14,
+      phase: Math.random() * Math.PI * 2,
+      color: Math.random() > 0.45 ? "#ffb800" : Math.random() > 0.5 ? "#ff7043" : "#66bb6a",
     }));
     this.dustTrails = [];
     this.sandParticles = Array.from({ length: 70 }, () => ({
@@ -1867,6 +1883,10 @@ class RacingScene {
       // Gentle centrifugal push on sharp mountain switchbacks
       const slope = this.#getMountainCurveSlope(this.player.distancePx);
       this.player.x -= slope * this.player.speed * dt * 0.42;
+    } else if (this.level.id === 8) {
+      // Smooth sweeping forest curve drift
+      const slope = this.#getForestCurveSlope(this.player.distancePx);
+      this.player.x -= slope * this.player.speed * dt * 0.34;
     }
     this.player.distancePx += this.player.speed * dt;
     this.camera.y = this.player.distancePx;
@@ -2236,6 +2256,18 @@ class RacingScene {
       }
     }
 
+    // 13. Level 8: Falling Forest Leaves
+    if (this.level.id === 8) {
+      for (const lf of this.forestLeaves) {
+        lf.y += lf.speedY * dt;
+        lf.x += Math.sin(this.raceTime * 2.2 + lf.phase) * 0.03 * dt;
+        if (lf.y > 1.05) {
+          lf.y = -0.05;
+          lf.x = Math.random();
+        }
+      }
+    }
+
     // 11. Level 5: Desert Sandstorm & Dust Trails
     if (this.level.id === 5) {
       for (const sp of this.sandParticles) {
@@ -2424,11 +2456,11 @@ class RacingScene {
   }
 
   #spawnFuelCanister(roadHalfW, height) {
-    const isSideRoute = Math.random() < 0.36 || this.level.id === 7;
+    const isSideRoute = Math.random() < 0.36 || this.level.id === 7 || (this.level.id === 8 && Math.random() < 0.55);
     let x;
-    if (this.level.id === 7) {
+    if (this.level.id === 7 || (this.level.id === 8 && isSideRoute)) {
       const side = Math.random() > 0.5 ? 1 : -1;
-      x = side * (roadHalfW - 26);
+      x = side * (roadHalfW - 25);
     } else if (isSideRoute) {
       const side = Math.random() > 0.5 ? 1 : -1;
       x = side * (roadHalfW - 36);
@@ -2516,6 +2548,9 @@ class RacingScene {
     if (this.level && this.level.id === 7) {
       return Math.min(width * 0.25, 178);
     }
+    if (this.level && this.level.id === 8) {
+      return Math.min(width * 0.31, 222);
+    }
     return Math.min(width * 0.34, 245);
   }
 
@@ -2525,6 +2560,14 @@ class RacingScene {
 
   #getMountainCurveSlope(dist) {
     return 0.0022 * 112 * Math.cos(dist * 0.0022) + 0.0049 * 38 * Math.cos(dist * 0.0049);
+  }
+
+  #getForestCurveOffset(dist) {
+    return Math.sin(dist * 0.0017) * 82;
+  }
+
+  #getForestCurveSlope(dist) {
+    return 0.0017 * 82 * Math.cos(dist * 0.0017);
   }
 
   #getSideRouteExtraAt(dist) {
@@ -2671,7 +2714,7 @@ class RacingScene {
     this.#drawTerrain(ctx, width, height, roadCenterX, roadHalfW);
 
     // 2. Detailed Scrolling Top-Down Road & Curbs + Animated Finish Line
-    if (this.level.id === 7) {
+    if (this.level.id === 7 || this.level.id === 8) {
       this.#drawMountainRoad(ctx, width, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled);
     } else {
       this.#drawScrollingRoad(ctx, width, height, roadCenterX, roadHalfW, glowEnabled);
@@ -2758,6 +2801,11 @@ class RacingScene {
         ctx.fill();
       }
       ctx.restore();
+    }
+
+    // 10. Level 8: Falling Forest Leaves & Golden Sunlight Shafts
+    if (this.level.id === 8) {
+      this.#drawForestEffects(ctx, width, height, time);
     }
   }
 
@@ -2873,6 +2921,19 @@ class RacingScene {
       return;
     }
 
+    if (this.level.id === 8) {
+      // Level 8: Dense Mossy Forest Floor
+      ctx.fillStyle = "#0b2916";
+      ctx.fillRect(0, 0, width, height);
+      const bandH = 140;
+      const offsetY = this.camera.y % (bandH * 2);
+      ctx.fillStyle = "#0f361d";
+      for (let y = offsetY - bandH * 2; y < height + bandH; y += bandH * 2) {
+        ctx.fillRect(0, y, width, bandH);
+      }
+      return;
+    }
+
     const { theme, accent } = this.world;
     const bgMap = {
       metropolis: "#060b16",
@@ -2905,18 +2966,22 @@ class RacingScene {
   }
 
   #drawMountainRoad(ctx, width, height, roadCenterX, carScreenY, roadHalfW, time, glowEnabled) {
+    const isForest = this.level.id === 8;
+    const getCurve = isForest
+      ? (d) => this.#getForestCurveOffset(d)
+      : (d) => this.#getMountainCurveOffset(d);
     const step = 20;
-    const baseCurve = this.#getMountainCurveOffset(this.player.distancePx);
+    const baseCurve = getCurve(this.player.distancePx);
     const pts = [];
     for (let y = -step; y <= height + step; y += step) {
       const dist = this.player.distancePx + (carScreenY - y);
-      const cx = roadCenterX + (this.#getMountainCurveOffset(dist) - baseCurve);
+      const cx = roadCenterX + (getCurve(dist) - baseCurve);
       pts.push({ y, cx, dist });
     }
 
     ctx.save();
-    // Winding mountain asphalt
-    ctx.fillStyle = "#1a2232";
+    // Winding asphalt
+    ctx.fillStyle = isForest ? "#1b2421" : "#1a2232";
     ctx.beginPath();
     ctx.moveTo(pts[0].cx - roadHalfW, pts[0].y);
     for (const p of pts) ctx.lineTo(p.cx - roadHalfW, p.y);
@@ -2924,11 +2989,11 @@ class RacingScene {
     ctx.closePath();
     ctx.fill();
 
-    // Glowing mountain cliffside guardrails
-    ctx.strokeStyle = "#ffb800";
+    // Glowing guardrails / curbs
+    ctx.strokeStyle = isForest ? "#00e676" : "#ffb800";
     ctx.lineWidth = 4;
     if (glowEnabled) {
-      ctx.shadowColor = "#ffb800";
+      ctx.shadowColor = ctx.strokeStyle;
       ctx.shadowBlur = 10;
     }
     for (const side of [-1, 1]) {
@@ -2954,8 +3019,9 @@ class RacingScene {
       }
     }
 
-    // Animated Mountain Waterfalls cascading alongside cliff edges
-    const wfSpacing = 620;
+    // Animated Mountain Waterfalls cascading alongside cliff edges (Level 7 only)
+    if (!isForest) {
+      const wfSpacing = 620;
     const wfOffset = this.camera.y % wfSpacing;
     for (let wy = wfOffset - wfSpacing; wy < height + wfSpacing; wy += wfSpacing) {
       const dist = this.player.distancePx + (carScreenY - wy);
@@ -2974,6 +3040,7 @@ class RacingScene {
       ctx.beginPath();
       ctx.arc(wfX + 24, wy, foamR, 0, Math.PI * 2);
       ctx.fill();
+    }
     }
 
     ctx.restore();
@@ -3279,6 +3346,7 @@ class RacingScene {
 
     // Glowing finish arch line & waving side beacons
     const isDesertFinish = this.level.id === 5;
+    const isForestFinish = this.level.id === 8;
     const archColor = isDesertFinish ? "#ffb800" : "#00e676";
     ctx.strokeStyle = archColor;
     ctx.lineWidth = 3;
@@ -3311,7 +3379,40 @@ class RacingScene {
     ctx.fillStyle = isDesertFinish ? "#ffe082" : "#ffffff";
     ctx.font = "900 14px Orbitron, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(isDesertFinish ? "OASIS FINISH" : "FINISH", roadCenterX, finishScreenY - cellH - 10);
+    ctx.fillText(isDesertFinish ? "OASIS FINISH" : isForestFinish ? "FOREST FINISH" : "FINISH", roadCenterX, finishScreenY - cellH - 10);
+    ctx.restore();
+  }
+
+  #drawForestEffects(ctx, width, height, time) {
+    ctx.save();
+    // Warm golden sunlight shafts through forest canopy
+    for (let i = 0; i < 3; i++) {
+      const sx = width * (0.18 + i * 0.32) + Math.sin(time * 0.4 + i) * 20;
+      const beamGrad = ctx.createLinearGradient(sx, 0, sx + 140, height * 0.7);
+      beamGrad.addColorStop(0, "rgba(255, 224, 130, 0.14)");
+      beamGrad.addColorStop(1, "transparent");
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx + 95, 0);
+      ctx.lineTo(sx + 230, height * 0.75);
+      ctx.lineTo(sx + 80, height * 0.75);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Fluttering falling forest leaves
+    for (const lf of this.forestLeaves) {
+      ctx.save();
+      ctx.translate(lf.x * width, lf.y * height);
+      ctx.rotate(time * 2.5 + lf.phase);
+      ctx.fillStyle = lf.color;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, lf.size, lf.size * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -3374,6 +3475,43 @@ class RacingScene {
           ctx.beginPath();
           ctx.arc(0, 0, 14, 0, Math.PI * 2);
           ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
+
+      if (this.level.id === 8) {
+        // Level 8: Dense Swaying Forest Trees & Moving Animal-Crossing Warning Signs
+        const sway = Math.sin(time * 2.2 + item.phase) * 3;
+        if (item.kind === 0 || item.kind === 1) {
+          ctx.fillStyle = "#082110";
+          ctx.beginPath();
+          ctx.arc(3 + sway, 4, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = item.kind === 0 ? "#1b6b33" : "#258542";
+          ctx.beginPath();
+          ctx.arc(sway, 0, 23, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#4caf50";
+          ctx.beginPath();
+          ctx.arc(-4 + sway, -5, 11, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Moving Animal-Crossing Diamond Warning Sign
+          const bob = Math.sin(time * 5 + item.phase) * 3;
+          ctx.save();
+          ctx.translate(0, bob);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = "#ffb800";
+          ctx.strokeStyle = "#05070d";
+          ctx.lineWidth = 2;
+          ctx.fillRect(-13, -13, 26, 26);
+          ctx.strokeRect(-13, -13, 26, 26);
+          ctx.restore();
+          ctx.fillStyle = "#05070d";
+          ctx.font = "900 11px Orbitron, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("DEER", 0, bob + 4);
         }
         ctx.restore();
         continue;
