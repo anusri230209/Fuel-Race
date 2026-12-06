@@ -361,25 +361,23 @@
           </div>
         </div>
 
-        <div class="race-touch-pedals" aria-label="Directional Controls">
-          <div class="dpad-plus" role="group" aria-label="Directional Plus Pad">
-            <button type="button" id="touch-gas" class="touch-arrow-btn touch-arrow-btn--gas dpad-up" aria-label="Forward">
-              <span class="arrow-glyph" aria-hidden="true">&#9650;</span>
-            </button>
-            <button type="button" id="touch-left" class="touch-arrow-btn touch-arrow-btn--steer dpad-left" aria-label="Left">
-              <span class="arrow-glyph" aria-hidden="true">&#9664;</span>
-            </button>
-            <span class="dpad-center" aria-hidden="true"></span>
-            <button type="button" id="touch-right" class="touch-arrow-btn touch-arrow-btn--steer dpad-right" aria-label="Right">
-              <span class="arrow-glyph" aria-hidden="true">&#9654;</span>
-            </button>
-            <button type="button" id="touch-brake" class="touch-arrow-btn touch-arrow-btn--brake dpad-down" aria-label="Brake">
-              <span class="arrow-glyph" aria-hidden="true">&#9660;</span>
-            </button>
+        <div class="race-wheel-dock" aria-label="Steering Wheel">
+          <div id="touch-wheel" class="virtual-wheel" role="slider" aria-label="Steering Wheel" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <div class="virtual-wheel__ring">
+              <span class="virtual-wheel__marker" aria-hidden="true"></span>
+              <span class="virtual-wheel__spoke virtual-wheel__spoke--left" aria-hidden="true"></span>
+              <span class="virtual-wheel__spoke virtual-wheel__spoke--right" aria-hidden="true"></span>
+              <span class="virtual-wheel__spoke virtual-wheel__spoke--bottom" aria-hidden="true"></span>
+              <span class="virtual-wheel__hub" aria-hidden="true"></span>
+            </div>
           </div>
         </div>
 
-        <div class="pedal-reverse-col" aria-label="Reverse Control">
+        <div class="pedal-drive-cluster" aria-label="Driving Pedals">
+          <div class="pedal-main-row">
+            <button type="button" id="touch-brake" class="touch-drive-pedal touch-drive-pedal--brake" aria-label="Brake">BRAKE</button>
+            <button type="button" id="touch-gas" class="touch-drive-pedal touch-drive-pedal--gas" aria-label="Forward">FORWARD</button>
+          </div>
           <button type="button" id="touch-reverse" class="touch-reverse-btn" aria-label="Reverse">REVERSE</button>
         </div>
       </footer>

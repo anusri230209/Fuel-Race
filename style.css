@@ -1978,7 +1978,7 @@ body {
   grid-template-rows: auto auto;
   grid-template-areas:
     "telemetry telemetry telemetry"
-    "aux dpad reverse";
+    "aux wheel pedals";
   align-items: end;
   gap: 0.45rem 0.75rem;
 }
@@ -2155,59 +2155,107 @@ body {
   touch-action: none;
 }
 
-.touch-arrow-btn {
-  width: clamp(38px, 9.2vw, 48px);
-  height: clamp(38px, 9.2vw, 48px);
-  display: grid;
-  place-items: center;
-  background: rgba(15, 20, 30, 0.9);
-  border: 2px solid rgba(148, 163, 184, 0.35);
-  border-radius: 11px;
-  color: var(--text-primary);
-  font-size: clamp(1.25rem, 3.5vw, 1.65rem);
-  line-height: 1;
-  touch-action: none;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-  cursor: pointer;
-}
-
-.touch-arrow-btn--steer {
-  border-color: rgba(92, 168, 230, 0.65);
-  color: #7cc4fa;
-  background: linear-gradient(160deg, rgba(22, 34, 52, 0.92), rgba(12, 18, 28, 0.94));
-}
-
-.touch-arrow-btn--gas {
-  border-color: rgba(52, 199, 123, 0.78);
-  color: #4ade80;
-  background: linear-gradient(160deg, rgba(16, 46, 32, 0.92), rgba(10, 24, 18, 0.94));
-}
-
-.touch-arrow-btn--brake {
-  border-color: rgba(217, 72, 95, 0.78);
-  color: #fb7185;
-  background: linear-gradient(160deg, rgba(52, 18, 26, 0.92), rgba(26, 10, 15, 0.94));
-}
-
-.touch-arrow-btn:active,
-.touch-arrow-btn.is-pressed {
-  transform: scale(0.91);
-  filter: brightness(1.28);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), inset 0 0 14px rgba(255, 255, 255, 0.18);
-}
-
-.race-touch-pedals {
-  grid-area: dpad;
+.race-wheel-dock {
+  grid-area: wheel;
   justify-self: center;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   pointer-events: auto;
   touch-action: none;
+}
+
+.virtual-wheel {
+  width: clamp(82px, 21vw, 108px);
+  height: clamp(82px, 21vw, 108px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at center, rgba(12, 18, 28, 0.45) 42%, rgba(16, 26, 42, 0.92) 72%, rgba(8, 13, 22, 0.96) 100%);
+  border: 2.5px solid rgba(56, 189, 248, 0.72);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.28), 0 8px 22px rgba(0, 0, 0, 0.55), inset 0 0 14px rgba(56, 189, 248, 0.16);
+  backdrop-filter: blur(8px);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.virtual-wheel.is-dragging {
+  cursor: grabbing;
+  border-color: #7dd3fc;
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.55), 0 8px 22px rgba(0, 0, 0, 0.6), inset 0 0 18px rgba(125, 211, 252, 0.28);
+}
+
+.virtual-wheel__ring {
+  position: relative;
+  width: 82%;
+  height: 82%;
+  border-radius: 50%;
+  border: 5px solid rgba(148, 163, 184, 0.42);
+  box-shadow: inset 0 0 8px rgba(56, 189, 248, 0.25);
+  transition: transform 0.08s linear;
+  pointer-events: none;
+}
+
+.virtual-wheel:not(.is-dragging) .virtual-wheel__ring {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.virtual-wheel__marker {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 7px;
+  border-radius: 3px;
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+}
+
+.virtual-wheel__spoke {
+  position: absolute;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.5), rgba(56, 189, 248, 0.55));
+  border-radius: 3px;
+}
+
+.virtual-wheel__spoke--left {
+  top: 50%;
+  left: 3px;
+  width: 34%;
+  height: 5px;
+  transform: translateY(-50%) rotate(8deg);
+}
+
+.virtual-wheel__spoke--right {
+  top: 50%;
+  right: 3px;
+  width: 34%;
+  height: 5px;
+  transform: translateY(-50%) rotate(-8deg);
+}
+
+.virtual-wheel__spoke--bottom {
+  bottom: 3px;
+  left: 50%;
+  width: 5px;
+  height: 36%;
+  transform: translateX(-50%);
+}
+
+.virtual-wheel__hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #38bdf8 0%, #0f172a 72%);
+  border: 2px solid rgba(125, 211, 252, 0.8);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
 }
 
 .pedal-aux-col {
@@ -2220,45 +2268,67 @@ body {
   touch-action: none;
 }
 
-.pedal-reverse-col {
-  grid-area: reverse;
+.pedal-drive-cluster {
+  grid-area: pedals;
   justify-self: end;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.42rem;
   pointer-events: auto;
   touch-action: none;
 }
 
-.dpad-plus {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  grid-template-rows: repeat(3, auto);
-  grid-template-areas:
-    ". up ."
-    "left center right"
-    ". down .";
-  gap: 0.25rem;
-  align-items: center;
-  justify-items: center;
+.pedal-main-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.45rem;
 }
 
-.dpad-up { grid-area: up; }
-.dpad-left { grid-area: left; }
-.dpad-right { grid-area: right; }
-.dpad-down { grid-area: down; }
+.touch-drive-pedal {
+  min-width: clamp(64px, 16vw, 86px);
+  height: clamp(50px, 12vw, 62px);
+  padding: 0 0.7rem;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-size: clamp(0.68rem, 2.2vw, 0.8rem);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.48);
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease, box-shadow 0.14s ease;
+  cursor: pointer;
+}
 
-.dpad-center {
-  grid-area: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: rgba(148, 163, 184, 0.2);
-  border: 1px solid rgba(148, 163, 184, 0.3);
+.touch-drive-pedal--gas {
+  background: linear-gradient(160deg, rgba(16, 48, 34, 0.94), rgba(10, 24, 18, 0.96));
+  border: 2px solid rgba(52, 199, 123, 0.82);
+  color: #4ade80;
+  box-shadow: 0 0 14px rgba(52, 199, 123, 0.25), 0 8px 20px rgba(0, 0, 0, 0.48);
+}
+
+.touch-drive-pedal--brake {
+  background: linear-gradient(160deg, rgba(54, 18, 28, 0.94), rgba(26, 10, 15, 0.96));
+  border: 2px solid rgba(244, 63, 94, 0.82);
+  color: #fb7185;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.24), 0 8px 20px rgba(0, 0, 0, 0.48);
+}
+
+.touch-drive-pedal:active,
+.touch-drive-pedal.is-pressed {
+  transform: scale(0.93);
+  filter: brightness(1.28);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), inset 0 0 14px rgba(255, 255, 255, 0.2);
 }
 
 .touch-reverse-btn {
-  height: clamp(44px, 10vw, 52px);
-  padding: 0 1rem;
+  height: clamp(36px, 8.5vw, 44px);
+  padding: 0 0.85rem;
   display: grid;
   place-items: center;
   background: linear-gradient(160deg, rgba(48, 36, 18, 0.94), rgba(24, 18, 10, 0.96));

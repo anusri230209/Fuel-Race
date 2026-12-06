@@ -1820,6 +1820,7 @@ class RacingScene {
       down: false,
       reverse: false,
       drift: false,
+      wheelSteer: 0,
     };
 
     this.scenery = [];
@@ -2040,6 +2041,14 @@ class RacingScene {
     this.input.down = false;
     this.input.reverse = false;
     this.input.drift = false;
+    this.input.wheelSteer = 0;
+    const wheelEl = document.getElementById("touch-wheel");
+    if (wheelEl) {
+      wheelEl.classList?.remove("is-dragging");
+      wheelEl.setAttribute?.("aria-valuenow", "0");
+      const ring = wheelEl.querySelector?.(".virtual-wheel__ring");
+      if (ring) ring.style.transform = "rotate(0deg)";
+    }
   }
 
   activateNitro() {
@@ -2114,11 +2123,11 @@ class RacingScene {
       this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
       this.camera.shake = Math.max(this.camera.shake, 1.8);
     } else if (this.input.down) {
-      // Dedicated Brake: smoothly stops the car at 0 from either forward or reverse
+      // Dedicated Brake: smoothly reduces speed and stops at 0 when held
       if (this.player.speed > 0) {
-        this.player.speed = Math.max(0, this.player.speed - 680 * dt);
+        this.player.speed = Math.max(0, this.player.speed - 420 * dt);
       } else if (this.player.speed < 0) {
-        this.player.speed = Math.min(0, this.player.speed + 560 * dt);
+        this.player.speed = Math.min(0, this.player.speed + 420 * dt);
       }
     } else if (reversePressed) {
       // Dedicated Reverse Gear: smoothly slows forward motion and accelerates backward
@@ -2128,17 +2137,16 @@ class RacingScene {
       // Dedicated Accelerator: smooth forward acceleration
       const fwdRate = this.player.speed < 0 ? 640 : accelRate;
       this.player.speed = Math.min(maxSpeed, this.player.speed + fwdRate * dt);
-    } else {
-      // Natural rolling resistance coasting to 0 (no forced auto-acceleration)
-      if (this.player.speed > 0) {
-        this.player.speed = Math.max(0, this.player.speed - 135 * dt);
-      } else if (this.player.speed < 0) {
-        this.player.speed = Math.min(0, this.player.speed + 210 * dt);
-      }
+    } else if (this.player.speed < 0) {
+      // Releasing reverse smoothly brings backward motion back to rest
+      this.player.speed = Math.min(0, this.player.speed + 260 * dt);
     }
+    // When forward accelerator or brake is released, preserve current forward speed naturally (no auto-stop)
 
     // 2. Responsive Speed-Sensitive Steering, Counter-Steer & Drifting
-    const rawSteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    const keySteer = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    const wheelSteer = Math.max(-1, Math.min(1, this.input.wheelSteer || 0));
+    const rawSteer = Math.abs(wheelSteer) > 0.04 ? wheelSteer : keySteer;
     this.player.steerInput += (rawSteer - this.player.steerInput) * (1 - Math.exp(-18 * dt));
     const reverseSign = this.player.speed < -10 ? -1 : 1;
     const steerDir = rawSteer * reverseSign;
@@ -5193,12 +5201,65 @@ class FuelRushApp {
       el.addEventListener("lostpointercapture", setOff);
       el.addEventListener("contextmenu", (e) => e.preventDefault());
     };
-    bindTouchControl("touch-left", "left");
-    bindTouchControl("touch-right", "right");
     bindTouchControl("touch-gas", "up");
     bindTouchControl("touch-brake", "down");
     bindTouchControl("touch-reverse", "reverse");
     bindTouchControl("touch-drift", "drift");
+
+    const wheelEl = document.getElementById("touch-wheel");
+    if (wheelEl) {
+      const wheelRing = wheelEl.querySelector?.(".virtual-wheel__ring");
+      let activeWheelPointer = null;
+      let wheelStartX = 0;
+
+      const setWheelSteer = (steerVal) => {
+        const clamped = Math.max(-1, Math.min(1, steerVal));
+        this.racingScene.input.wheelSteer = clamped;
+        if (wheelRing) {
+          wheelRing.style.transform = `rotate(${(clamped * 75).toFixed(1)}deg)`;
+        }
+        wheelEl.setAttribute?.("aria-valuenow", String(Math.round(clamped * 100)));
+      };
+
+      const resetWheel = () => {
+        activeWheelPointer = null;
+        wheelEl.classList.remove("is-dragging");
+        setWheelSteer(0);
+      };
+
+      wheelEl.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (this.racingScene.gameOver || this.racingScene.paused || this.racingScene.finished) return;
+        activeWheelPointer = e.pointerId;
+        wheelStartX = e.clientX;
+        wheelEl.classList.add("is-dragging");
+        if (typeof wheelEl.setPointerCapture === "function" && e.pointerId !== undefined) {
+          try {
+            wheelEl.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignore capture errors on synthetic events
+          }
+        }
+      });
+
+      wheelEl.addEventListener("pointermove", (e) => {
+        if (activeWheelPointer === null || e.pointerId !== activeWheelPointer) return;
+        if (this.racingScene.gameOver || this.racingScene.paused || this.racingScene.finished) {
+          resetWheel();
+          return;
+        }
+        e.preventDefault();
+        const rawNorm = (e.clientX - wheelStartX) / 54;
+        const clamped = Math.max(-1, Math.min(1, rawNorm));
+        const steer = Math.abs(clamped) < 0.06 ? 0 : clamped;
+        setWheelSteer(steer);
+      });
+
+      wheelEl.addEventListener("pointerup", resetWheel);
+      wheelEl.addEventListener("pointercancel", resetWheel);
+      wheelEl.addEventListener("lostpointercapture", resetWheel);
+      wheelEl.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
 
     document.getElementById("btn-nitro")?.addEventListener("click", () => {
       this.racingScene.activateNitro();
