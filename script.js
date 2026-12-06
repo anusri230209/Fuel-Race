@@ -1456,6 +1456,8 @@ class RacingScene {
       x: 0, // Lateral offset from road center (px)
       vx: 0,
       angle: 0,
+      slipAngle: 0,
+      driftIntensity: 0,
       speed: 260, // Forward px/sec
       distancePx: 0,
       width: 44,
@@ -1473,11 +1475,14 @@ class RacingScene {
       right: false,
       up: false,
       down: false,
+      drift: false,
     };
 
     this.scenery = [];
     this.sparks = [];
     this.exhaust = [];
+    this.skidMarks = [];
+    this.driftSmoke = [];
     this.windLines = [];
     this.bumpCooldown = 0;
 
@@ -1493,6 +1498,8 @@ class RacingScene {
     this.player.x = 0;
     this.player.vx = 0;
     this.player.angle = 0;
+    this.player.slipAngle = 0;
+    this.player.driftIntensity = 0;
     this.player.speed = 240;
     this.player.distancePx = 0;
 
@@ -1502,8 +1509,19 @@ class RacingScene {
 
     this.sparks = [];
     this.exhaust = [];
+    this.skidMarks = [];
+    this.driftSmoke = [];
     this.bumpCooldown = 0;
+    this.clearInput();
     this.#initScenery();
+  }
+
+  clearInput() {
+    this.input.left = false;
+    this.input.right = false;
+    this.input.up = false;
+    this.input.down = false;
+    this.input.drift = false;
   }
 
   #initScenery() {
@@ -1541,24 +1559,33 @@ class RacingScene {
     if (this.input.up) {
       this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
     } else if (this.input.down) {
-      this.player.speed = Math.max(110, this.player.speed - 480 * dt);
+      this.player.speed = Math.max(95, this.player.speed - 520 * dt);
     } else {
-      // Gently gravitate toward cruise speed
       if (this.player.speed < cruiseSpeed) {
-        this.player.speed = Math.min(cruiseSpeed, this.player.speed + 180 * dt);
+        this.player.speed = Math.min(cruiseSpeed, this.player.speed + 190 * dt);
       } else {
         this.player.speed = Math.max(cruiseSpeed, this.player.speed - 95 * dt);
       }
     }
 
-    // 2. Smooth Lateral Steering
+    // 2. Smooth Lateral Steering & Realistic Drifting Physics
     const steerDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
+    const isDrifting =
+      steerDir !== 0 &&
+      this.player.speed > 260 &&
+      (this.input.drift || (Math.abs(this.player.vx) > 250 && this.player.speed > 430));
+
+    const targetDrift = isDrifting ? 1 : 0;
+    this.player.driftIntensity += (targetDrift - this.player.driftIntensity) * (1 - Math.exp(-9 * dt));
+
+    const driftBoostSteer = 1 + this.player.driftIntensity * 0.35;
     if (steerDir !== 0) {
-      this.player.vx += steerDir * steerAccel * dt;
-      this.player.vx = Math.max(-maxSteerSpeed, Math.min(maxSteerSpeed, this.player.vx));
+      this.player.vx += steerDir * steerAccel * driftBoostSteer * dt;
+      const cap = maxSteerSpeed * (1 + this.player.driftIntensity * 0.25);
+      this.player.vx = Math.max(-cap, Math.min(cap, this.player.vx));
     } else {
-      // Smooth lateral damping
-      this.player.vx *= Math.pow(0.0018, dt);
+      const gripDamp = this.player.driftIntensity > 0.2 ? 0.015 : 0.0014;
+      this.player.vx *= Math.pow(gripDamp, dt);
       if (Math.abs(this.player.vx) < 2) this.player.vx = 0;
     }
 
@@ -1566,9 +1593,57 @@ class RacingScene {
     this.player.distancePx += this.player.speed * dt;
     this.camera.y = this.player.distancePx;
 
-    // Subtle steering tilt
-    const targetAngle = Math.max(-0.26, Math.min(0.26, this.player.vx / 540));
-    this.player.angle += (targetAngle - this.player.angle) * Math.min(1, dt * 14);
+    // Car rotation while turning + slip angle during drift
+    const targetSlip = steerDir * this.player.driftIntensity * 0.26;
+    this.player.slipAngle += (targetSlip - this.player.slipAngle) * (1 - Math.exp(-10 * dt));
+    const steerTurnAngle = Math.max(-0.24, Math.min(0.24, this.player.vx / 520));
+    const targetAngle = steerTurnAngle + this.player.slipAngle;
+    this.player.angle += (targetAngle - this.player.angle) * (1 - Math.exp(-15 * dt));
+
+    // Emit tire skid marks & drift smoke when drifting
+    if (this.player.driftIntensity > 0.32 && Math.abs(this.player.vx) > 90) {
+      const cosA = Math.cos(this.player.angle);
+      const sinA = Math.sin(this.player.angle);
+      const rearY = 28;
+      for (const side of [-1, 1]) {
+        const wx = this.player.x + side * 16 * cosA - rearY * sinA;
+        const wy = side * 16 * sinA + rearY * cosA;
+        this.skidMarks.push({
+          x: wx,
+          y: wy,
+          alpha: 0.42 * this.player.driftIntensity,
+          w: 5.5,
+        });
+      }
+      if (Math.random() < dt * 36) {
+        this.driftSmoke.push({
+          x: this.player.x + (Math.random() - 0.5) * 26,
+          y: 34,
+          vx: -this.player.vx * 0.18 + (Math.random() - 0.5) * 24,
+          vy: this.player.speed * 0.65,
+          life: 1,
+          size: 5 + Math.random() * 6,
+        });
+      }
+    }
+
+    for (let i = this.skidMarks.length - 1; i >= 0; i--) {
+      const m = this.skidMarks[i];
+      m.y += this.player.speed * dt;
+      m.alpha -= dt * 0.45;
+      if (m.alpha <= 0.02 || m.y > height * 0.45) {
+        this.skidMarks.splice(i, 1);
+      }
+    }
+
+    for (let i = this.driftSmoke.length - 1; i >= 0; i--) {
+      const sm = this.driftSmoke[i];
+      sm.x += sm.vx * dt;
+      sm.y += sm.vy * dt;
+      sm.size += dt * 14;
+      sm.life -= dt * 2.1;
+      if (sm.life <= 0) this.driftSmoke.splice(i, 1);
+    }
 
     // 3. Road Boundary Collision Detection
     const limitX = roadHalfW - this.player.width * 0.56;
@@ -1887,6 +1962,19 @@ class RacingScene {
 
   #drawParticles(ctx, glowEnabled) {
     ctx.save();
+    for (const m of this.skidMarks) {
+      ctx.fillStyle = `rgba(8, 10, 16, ${m.alpha.toFixed(2)})`;
+      ctx.fillRect(m.x - m.w * 0.5, m.y, m.w, 12);
+    }
+
+    for (const sm of this.driftSmoke) {
+      ctx.globalAlpha = Math.max(0, sm.life * 0.34);
+      ctx.fillStyle = "#e8f2ff";
+      ctx.beginPath();
+      ctx.arc(sm.x, sm.y, sm.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     for (const p of this.exhaust) {
       ctx.globalAlpha = Math.max(0, p.life * 0.85);
       ctx.fillStyle = this.car.colors.exhaust;
@@ -2214,29 +2302,37 @@ class FuelRushApp {
       this.#startRace(this.state.selectedCar, world, level);
     });
 
-    // Racing HUD Exit & Touch Controls
+    // Racing HUD Exit & Multi-Touch Controls
     document.getElementById("btn-race-exit")?.addEventListener("click", () => {
       this.sound.playClick();
+      this.racingScene.clearInput();
       this.#setScreen("levels");
     });
 
-    const bindTouchSteer = (btnId, key) => {
+    const bindTouchControl = (btnId, key) => {
       const el = document.getElementById(btnId);
       if (!el) return;
       const setOn = (e) => {
         e.preventDefault();
         this.racingScene.input[key] = true;
+        el.classList.add("is-pressed");
       };
       const setOff = () => {
         this.racingScene.input[key] = false;
+        el.classList.remove("is-pressed");
       };
       el.addEventListener("pointerdown", setOn);
       el.addEventListener("pointerup", setOff);
       el.addEventListener("pointerleave", setOff);
       el.addEventListener("pointercancel", setOff);
     };
-    bindTouchSteer("touch-left", "left");
-    bindTouchSteer("touch-right", "right");
+    bindTouchControl("touch-left", "left");
+    bindTouchControl("touch-right", "right");
+    bindTouchControl("touch-gas", "up");
+    bindTouchControl("touch-brake", "down");
+    bindTouchControl("touch-drift", "drift");
+
+    window.addEventListener("blur", () => this.racingScene.clearInput());
 
     // Keyboard navigation & Racing controls
     window.addEventListener("keydown", (e) => {
@@ -2252,10 +2348,14 @@ class FuelRushApp {
         }
       } else if (this.state.screen === "race") {
         const k = e.key.toLowerCase();
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) {
+          e.preventDefault();
+        }
         if (e.key === "ArrowLeft" || k === "a") this.racingScene.input.left = true;
         if (e.key === "ArrowRight" || k === "d") this.racingScene.input.right = true;
         if (e.key === "ArrowUp" || k === "w") this.racingScene.input.up = true;
         if (e.key === "ArrowDown" || k === "s") this.racingScene.input.down = true;
+        if (e.key === " " || e.key === "Shift") this.racingScene.input.drift = true;
       }
     });
 
@@ -2265,6 +2365,7 @@ class FuelRushApp {
       if (e.key === "ArrowRight" || k === "d") this.racingScene.input.right = false;
       if (e.key === "ArrowUp" || k === "w") this.racingScene.input.up = false;
       if (e.key === "ArrowDown" || k === "s") this.racingScene.input.down = false;
+      if (e.key === " " || e.key === "Shift") this.racingScene.input.drift = false;
     });
 
     // Modal close triggers
