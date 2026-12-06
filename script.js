@@ -215,11 +215,49 @@ class CanvasManager {
 class SoundEngine {
   constructor() {
     this.enabled = true;
+    this.musicEnabled = true;
     this.ctx = null;
+    this.musicTimer = null;
+    this.musicStep = 0;
   }
 
-  #ensureContext() {
-    if (!this.enabled) return null;
+  startMusic() {
+    if (!this.musicEnabled || this.musicTimer) return;
+    const bassNotes = [110, 110, 130.81, 146.83, 110, 164.81, 146.83, 130.81];
+    this.musicTimer = setInterval(() => {
+      if (!this.musicEnabled) return;
+      const ctx = this.#ensureContext(true);
+      if (!ctx || ctx.state !== "running") return;
+      const now = ctx.currentTime;
+      const freq = bassNotes[this.musicStep % bassNotes.length];
+      this.musicStep++;
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.022, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }, 220);
+  }
+
+  stopMusic() {
+    clearInterval(this.musicTimer);
+    this.musicTimer = null;
+  }
+
+  setMusicEnabled(flag) {
+    this.musicEnabled = flag;
+    if (flag) this.startMusic();
+    else this.stopMusic();
+  }
+
+  #ensureContext(allowMusic = false) {
+    if (!allowMusic && !this.enabled) return null;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
@@ -2012,23 +2050,6 @@ class RacingScene {
     } else {
       if (this.player.speed < cruiseSpeed) {
         this.player.speed = Math.min(cruiseSpeed, this.player.speed + 190 * dt);
-      } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
       } else {
         this.player.speed = Math.max(cruiseSpeed, this.player.speed - 95 * dt);
       }
@@ -2230,10 +2251,12 @@ class RacingScene {
       }
     }
 
-    // 7. Fuel Consumption & Spawning / Magnetic Pickup
-    this.raceTime += dt;
-    const drainRate = 2.0 + (this.player.speed / 720) * 2.2;
-    this.player.fuel = Math.max(0, this.player.fuel - drainRate * dt);
+    // 7. Fuel Consumption & Spawning / Magnetic Pickup (paused once finished)
+    if (!this.finished) {
+      this.raceTime += dt;
+      const drainRate = 2.0 + (this.player.speed / 720) * 2.2;
+      this.player.fuel = Math.max(0, this.player.fuel - drainRate * dt);
+    }
     if (this.refuelFlash > 0) this.refuelFlash = Math.max(0, this.refuelFlash - dt);
 
     this.fuelSpawnTimer -= dt;
@@ -2307,28 +2330,17 @@ class RacingScene {
         this.trafficSpawnTimer = 0.85 + Math.random() * 0.45;
       } else if (this.level.id === 6) {
         this.trafficSpawnTimer = 0.78 + Math.random() * 0.42;
-      } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
       } else {
         const levelFactor = Math.max(0.68, 1.18 - (this.level.id - 1) * 0.025);
         this.trafficSpawnTimer = levelFactor + Math.random() * 0.55;
       }
     }
+
+    // Cap particle arrays for consistent 60 FPS performance
+    if (this.exhaust.length > 75) this.exhaust.splice(0, this.exhaust.length - 75);
+    if (this.skidMarks.length > 110) this.skidMarks.splice(0, this.skidMarks.length - 110);
+    if (this.nitroTrails.length > 80) this.nitroTrails.splice(0, this.nitroTrails.length - 80);
+    if (this.pickupBursts.length > 90) this.pickupBursts.splice(0, this.pickupBursts.length - 90);
 
     // 9. Check Finish Line Crossing
     if (!this.finished && this.player.distancePx >= this.targetDistancePx) {
@@ -2375,16 +2387,18 @@ class RacingScene {
       }
 
       // Forgiving arcade AABB collision check
-      const dx = Math.abs(this.player.x - obs.x);
-      const dy = Math.abs(0 - obs.y);
-      const hitW = (playerHitW + obs.w * 0.82) * 0.5;
-      const hitH = (playerHitH + obs.h * 0.82) * 0.5;
+      if (!this.finished) {
+        const dx = Math.abs(this.player.x - obs.x);
+        const dy = Math.abs(0 - obs.y);
+        const hitW = (playerHitW + obs.w * 0.82) * 0.5;
+        const hitH = (playerHitH + obs.h * 0.82) * 0.5;
 
-      if (dx < hitW && dy < hitH) {
-        this.#handleTrafficCollision(obs);
-        if (obs.kind === "barrier") {
-          this.traffic.splice(i, 1);
-          continue;
+        if (dx < hitW && dy < hitH) {
+          this.#handleTrafficCollision(obs);
+          if (obs.kind === "barrier") {
+            this.traffic.splice(i, 1);
+            continue;
+          }
         }
       }
 
@@ -2561,7 +2575,7 @@ class RacingScene {
       }
     }
 
-    // 12. Level 7 / 17 / 20: Drifting Clouds (Skyway & Mountain)
+    // 12. Level 7 / 17: Drifting Clouds & Level 7 Falling Rock Obstacles
     if (this.level.id === 7 || this.level.id === 17) {
       for (const cl of this.clouds) {
         cl.x += cl.speed * dt;
@@ -2571,6 +2585,7 @@ class RacingScene {
       }
     }
 
+    if (this.level.id === 7) {
       this.rockSpawnTimer -= dt;
       if (this.rockSpawnTimer <= 0) {
         this.fallingRocks.push({
@@ -3568,24 +3583,7 @@ class RacingScene {
           if (l.active && glowEnabled) {
             ctx.shadowColor = l.color;
             ctx.shadowBlur = 14;
-          } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+          } else {
             ctx.shadowBlur = 0;
           }
           ctx.beginPath();
@@ -3882,24 +3880,7 @@ class RacingScene {
           ctx.lineTo(9, -9);
           ctx.closePath();
           ctx.fill();
-        } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+        } else {
           ctx.fillStyle = "#165239";
           ctx.beginPath();
           ctx.arc(0, 0, 14, 0, Math.PI * 2);
@@ -3920,24 +3901,7 @@ class RacingScene {
           ctx.beginPath();
           ctx.arc(-3, -3, 12, 0, Math.PI * 2);
           ctx.fill();
-        } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+        } else {
           ctx.fillStyle = "#66e3ff";
           if (glowEnabled) {
             ctx.shadowColor = "#66e3ff";
@@ -3991,24 +3955,7 @@ class RacingScene {
           ctx.beginPath();
           ctx.arc(-4 + sway, -5, 11, 0, Math.PI * 2);
           ctx.fill();
-        } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+        } else {
           // Moving Animal-Crossing Diamond Warning Sign
           const bob = Math.sin(time * 5 + item.phase) * 3;
           ctx.save();
@@ -4047,24 +3994,7 @@ class RacingScene {
           ctx.arc(0, 0, 9, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillRect(-15, -3, 30, 6);
-        } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+        } else {
           // Sun-bleached boulder
           ctx.fillStyle = "#a6633c";
           ctx.beginPath();
@@ -4096,24 +4026,7 @@ class RacingScene {
           ctx.fillRect(-16, -12, 32, 24);
           ctx.fillStyle = "#e8d5b7";
           ctx.fillRect(-16, -2, 32, 3);
-        } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+        } else {
           // Wildflower patch
           ctx.fillStyle = "#ffd54f";
           ctx.beginPath();
@@ -4151,24 +4064,7 @@ class RacingScene {
               }
             }
           }
-        } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+        } else {
           // Animated Neon City Billboard
           ctx.fillStyle = "#1a0e2e";
           ctx.fillRect(-22, -10, 44, 20);
@@ -4210,24 +4106,7 @@ class RacingScene {
           ctx.beginPath();
           ctx.arc(-4, -4, 10, 0, Math.PI * 2);
           ctx.fill();
-        } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+        } else {
           ctx.fillStyle = "#2b9e56";
           ctx.beginPath();
           ctx.arc(0, 0, 9, 0, Math.PI * 2);
@@ -4245,24 +4124,7 @@ class RacingScene {
           ctx.beginPath();
           ctx.arc(0, 0, 9, 0, Math.PI * 2);
           ctx.fill();
-        } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+        } else {
           ctx.fillStyle = accent;
           if (glowEnabled) {
             ctx.shadowColor = accent;
@@ -4276,23 +4138,6 @@ class RacingScene {
           ctx.closePath();
           ctx.fill();
         }
-      } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
       } else {
         // Volcanic obsidian spire & glowing magma vent
         ctx.fillStyle = "#1f090e";
@@ -4656,24 +4501,7 @@ class RacingScene {
           ctx.fillRect(-w * 0.38, -h * 0.12, w * 0.76, h * 0.52);
           ctx.fillStyle = "#091326";
           ctx.fillRect(-w * 0.34, -h * 0.36, w * 0.68, h * 0.16);
-        } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
-      } else {
+        } else {
           ctx.fillStyle = "#091326";
           ctx.fillRect(-w * 0.3, -h * 0.18, w * 0.6, h * 0.36);
           if (obs.kind === "muscle") {
@@ -5149,6 +4977,11 @@ class FuelRushApp {
       if (this.sound.enabled) this.sound.playClick();
     });
 
+    document.getElementById("toggle-music")?.addEventListener("change", (e) => {
+      this.sound.setMusicEnabled(e.target.checked);
+      this.sound.playClick();
+    });
+
     document.getElementById("toggle-glow")?.addEventListener("change", (e) => {
       this.state.glowEnabled = e.target.checked;
       this.sound.playClick();
@@ -5209,11 +5042,29 @@ class FuelRushApp {
   }
 
   #setScreen(screen) {
-    this.state.screen = screen;
-    if (this.menuOverlay) this.menuOverlay.hidden = screen !== "menu";
-    if (this.garageOverlay) this.garageOverlay.hidden = screen !== "garage";
-    if (this.levelOverlay) this.levelOverlay.hidden = screen !== "levels";
-    if (this.raceOverlay) this.raceOverlay.hidden = screen !== "race";
+    const curtain = document.getElementById("screen-transition");
+    const apply = () => {
+      this.state.screen = screen;
+      if (this.menuOverlay) this.menuOverlay.hidden = screen !== "menu";
+      if (this.garageOverlay) this.garageOverlay.hidden = screen !== "garage";
+      if (this.levelOverlay) this.levelOverlay.hidden = screen !== "levels";
+      if (this.raceOverlay) this.raceOverlay.hidden = screen !== "race";
+      if (screen !== "race") {
+        clearTimeout(this.tutorialTimer);
+        const intro = document.getElementById("level-intro");
+        if (intro) intro.hidden = true;
+      }
+    };
+
+    if (curtain && this.state.screen !== screen) {
+      curtain.classList.add("is-active");
+      setTimeout(() => {
+        apply();
+        curtain.classList.remove("is-active");
+      }, 150);
+    } else {
+      apply();
+    }
   }
 
   #startRace(car, world, level) {
@@ -5263,29 +5114,31 @@ class FuelRushApp {
             }, 3800);
           }, 3500);
         }, 3500);
-      } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
       } else {
         tutBanner.hidden = true;
       }
     }
 
+    this.sound.startMusic();
     this.#setScreen("race");
+
+    // Phase 24: Unique Level Intro Animation
+    const introEl = document.getElementById("level-intro");
+    const introKicker = document.getElementById("intro-kicker");
+    const introTitle = document.getElementById("intro-title");
+    const introGo = document.getElementById("intro-go");
+    if (introEl && introKicker && introTitle && introGo) {
+      introKicker.textContent = `WORLD 0${world.number} // LEVEL ${String(level.id).padStart(2, "0")}`;
+      introTitle.textContent = level.name;
+      introGo.textContent = level.id === 20 ? "GRAND FINALE!" : "IGNITE!";
+      introEl.hidden = false;
+      introEl.style.animation = "none";
+      void introEl.offsetWidth;
+      introEl.style.animation = "";
+      setTimeout(() => {
+        introEl.hidden = true;
+      }, 1850);
+    }
   }
 
   #handleLevelComplete({ time, score, level }) {
@@ -5661,23 +5514,6 @@ class FuelRushApp {
           scaleBoost: garageScale,
           showParticles: true,
         });
-      } else if (obs.kind === "laser") {
-        // Level 16-20: Pulsing Cyber Laser Barrier
-        const beamPulse = 0.55 + 0.45 * Math.sin(time * 14 + obs.phase);
-        ctx.fillStyle = "#161b2e";
-        ctx.fillRect(-obs.w * 0.5, -8, 10, 16);
-        ctx.fillRect(obs.w * 0.5 - 10, -8, 10, 16);
-
-        ctx.strokeStyle = obs.accent;
-        ctx.lineWidth = 4 * beamPulse;
-        if (glowEnabled) {
-          ctx.shadowColor = obs.accent;
-          ctx.shadowBlur = 16;
-        }
-        ctx.beginPath();
-        ctx.moveTo(-obs.w * 0.5 + 8, 0);
-        ctx.lineTo(obs.w * 0.5 - 8, 0);
-        ctx.stroke();
       } else {
         this.carRenderer.render(ctx, width, height, elapsedSec, this.state.glowEnabled, activeCar, {
           baseYFrac: garageYFrac,

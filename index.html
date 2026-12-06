@@ -119,7 +119,7 @@
           <span class="telemetry-sep" aria-hidden="true">/</span>
           <span class="telemetry-item">DPR: <strong id="canvas-dpr">1.0</strong></span>
           <span class="telemetry-sep" aria-hidden="true">/</span>
-          <span class="telemetry-item">BUILD: <strong>v0.23.0-ultimate</strong></span>
+          <span class="telemetry-item">BUILD: <strong>v1.0.0-final</strong></span>
         </div>
       </footer>
     </div>
@@ -385,6 +385,14 @@
 
           <label class="setting-row">
             <span class="setting-info">
+              <span class="setting-name">SYNTH MUSIC</span>
+              <span class="setting-desc">Dynamic arcade synthwave soundtrack</span>
+            </span>
+            <input type="checkbox" id="toggle-music" class="arcade-switch" checked />
+          </label>
+
+          <label class="setting-row">
+            <span class="setting-info">
               <span class="setting-name">NEON BLOOM</span>
               <span class="setting-desc">High-intensity road &amp; exhaust glow</span>
             </span>
@@ -459,6 +467,15 @@
           <button type="button" id="btn-victory-next" class="modal-action-btn">NEXT LEVEL</button>
         </footer>
       </div>
+    </div>
+
+    <!-- Phase 24: Smooth Screen Transition & Level Intro Overlay -->
+    <div id="screen-transition" class="screen-transition" aria-hidden="true"></div>
+
+    <div id="level-intro" class="level-intro" aria-live="polite" hidden>
+      <p id="intro-kicker" class="intro-kicker">WORLD 01 // LEVEL 01</p>
+      <h2 id="intro-title" class="intro-title">FIRST DRIVE</h2>
+      <span id="intro-go" class="intro-go">IGNITE!</span>
     </div>
 
     <!-- Standby / Play Status Toast -->
