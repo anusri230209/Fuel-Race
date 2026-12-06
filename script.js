@@ -130,7 +130,7 @@ const WORLD_DATA = Object.freeze([
       { id: 2, name: "TRAFFIC RUSH", difficulty: "PRO", distance: "2.4 KM" },
       { id: 3, name: "SPLIT ROADS", difficulty: "PRO", distance: "3.2 KM" },
       { id: 4, name: "RAIN STORM", difficulty: "ELITE", distance: "3.6 KM" },
-      { id: 5, name: "METRO KINGPIN", difficulty: "BOSS", distance: "4.2 KM" },
+      { id: 5, name: "DESERT DASH", difficulty: "BOSS", distance: "4.2 KM" },
     ],
   },
   {
@@ -1555,6 +1555,7 @@ const TRAFFIC_ARCHETYPES = Object.freeze([
   { kind: "truck", w: 48, h: 102, speed: 145, body: "#323b4d", accent: "#ff6a00" },
   { kind: "coupe", w: 38, h: 72, speed: 275, body: "#5b247a", accent: "#e07aff" },
   { kind: "barrier", w: 48, h: 22, speed: 0, body: "#1f1218", accent: "#ff2a55" },
+  { kind: "rock", w: 44, h: 38, speed: 0, body: "#6e3b24", accent: "#ffb800" },
 ]);
 
 /**
@@ -1614,6 +1615,15 @@ class RacingScene {
     this.traffic = [];
     this.puddles = [];
     this.waterSplashes = [];
+    this.dustTrails = [];
+    this.dustTrails = [];
+    this.sandParticles = Array.from({ length: 70 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      size: 1.5 + Math.random() * 2.5,
+      speed: 0.45 + Math.random() * 0.5,
+      alpha: 0.25 + Math.random() * 0.45,
+    }));
     this.raindrops = Array.from({ length: 85 }, () => ({
       x: Math.random(),
       y: Math.random(),
@@ -1689,6 +1699,15 @@ class RacingScene {
     this.traffic = [];
     this.puddles = [];
     this.waterSplashes = [];
+    this.dustTrails = [];
+    this.dustTrails = [];
+    this.sandParticles = Array.from({ length: 70 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      size: 1.5 + Math.random() * 2.5,
+      speed: 0.45 + Math.random() * 0.5,
+      alpha: 0.25 + Math.random() * 0.45,
+    }));
     this.pickupBursts = [];
     this.pickupRings = [];
     this.floatingPopups = [];
@@ -2185,6 +2204,38 @@ class RacingScene {
         this.lightningAlpha = Math.max(0, this.lightningAlpha - dt * 2.4);
       }
     }
+
+    // 11. Level 5: Desert Sandstorm & Dust Trails
+    if (this.level.id === 5) {
+      for (const sp of this.sandParticles) {
+        sp.x += sp.speed * dt;
+        sp.y += 0.22 * dt;
+        if (sp.x > 1.05) sp.x = -0.05;
+        if (sp.y > 1.05) sp.y = -0.05;
+      }
+
+      if (Math.random() < dt * 32) {
+        for (const side of [-1, 1]) {
+          this.dustTrails.push({
+            x: this.player.x + side * 16 + (Math.random() - 0.5) * 8,
+            y: 36,
+            vx: side * (12 + Math.random() * 20),
+            vy: 90 + this.player.speed * 0.35,
+            life: 1,
+            size: 6 + Math.random() * 7,
+          });
+        }
+      }
+
+      for (let i = this.dustTrails.length - 1; i >= 0; i--) {
+        const d = this.dustTrails[i];
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.size += dt * 16;
+        d.life -= dt * 1.9;
+        if (d.life <= 0) this.dustTrails.splice(i, 1);
+      }
+    }
   }
 
   #spawnTrafficEntity(roadHalfW, height) {
@@ -2212,7 +2263,9 @@ class RacingScene {
       ? TRAFFIC_ARCHETYPES.slice(0, 3)
       : this.level.id === 2
         ? TRAFFIC_ARCHETYPES.slice(0, 4)
-        : TRAFFIC_ARCHETYPES;
+        : this.level.id === 5
+          ? [TRAFFIC_ARCHETYPES[0], TRAFFIC_ARCHETYPES[1], TRAFFIC_ARCHETYPES[2], TRAFFIC_ARCHETYPES[5], TRAFFIC_ARCHETYPES[5]]
+          : TRAFFIC_ARCHETYPES.slice(0, 5);
     const arch = pool[Math.floor(Math.random() * pool.length)];
 
     this.traffic.push({
@@ -2419,8 +2472,9 @@ class RacingScene {
 
       // Spawn high-reward fuel canisters inside the shortcut lane
       const isLevel3 = this.level.id === 3;
-      const count = this.level.id === 2 || isLevel3 ? 4 : 3;
-      const stepDist = this.level.id === 2 || isLevel3 ? 400 : 520;
+      const isLevel5 = this.level.id === 5;
+      const count = this.level.id === 2 || isLevel3 || isLevel5 ? 4 : 3;
+      const stepDist = this.level.id === 2 || isLevel3 || isLevel5 ? 400 : 520;
       const laneX = sr.side * (roadHalfW + sr.width * 0.48);
       for (let i = 0; i < count; i++) {
         const canDist = sr.startDist + sr.forkLen + 220 + i * stepDist;
@@ -2462,12 +2516,13 @@ class RacingScene {
 
       if (!sr.entered && d > sr.startDist + sr.forkLen * 0.5 && inShortcutZone) {
         sr.entered = true;
-        this.player.score += 250;
+        const entryBonus = this.level.id === 5 ? 350 : 250;
+        this.player.score += entryBonus;
         this.sound.playFuelPickup(true);
         this.floatingPopups.push({
           x: this.player.x,
           y: -50,
-          text: "SHORTCUT! +250",
+          text: this.level.id === 5 ? "HIDDEN SHORTCUT! +350" : "SHORTCUT! +250",
           color: "#00f0ff",
           life: 1.15,
         });
@@ -2588,6 +2643,11 @@ class RacingScene {
       }
       ctx.restore();
     }
+
+    // 8. Level 5: Desert Sandstorm & Heat-Wave Mirage Effects
+    if (this.level.id === 5) {
+      this.#drawDesertEffects(ctx, width, height, time);
+    }
   }
 
   #drawTerrain(ctx, width, height, roadCenterX, roadHalfW) {
@@ -2651,6 +2711,25 @@ class RacingScene {
       ctx.fillStyle = "rgba(255, 42, 85, 0.14)";
       ctx.fillRect(roadCenterX - roadHalfW - sideW, 0, sideW, height);
       ctx.fillRect(roadCenterX + roadHalfW, 0, sideW, height);
+      return;
+    }
+
+    if (this.level.id === 5) {
+      // Level 5: Sun-Baked Desert Dunes & Golden Sand Shoulders
+      ctx.fillStyle = "#7a3918";
+      ctx.fillRect(0, 0, width, height);
+
+      const duneH = 160;
+      const offsetY = this.camera.y % (duneH * 2);
+      ctx.fillStyle = "#91461f";
+      for (let y = offsetY - duneH * 2; y < height + duneH; y += duneH * 2) {
+        ctx.fillRect(0, y, width, duneH);
+      }
+
+      const sandW = 30;
+      ctx.fillStyle = "#c97b38";
+      ctx.fillRect(roadCenterX - roadHalfW - sandW, 0, sandW, height);
+      ctx.fillRect(roadCenterX + roadHalfW, 0, sandW, height);
       return;
     }
 
@@ -2912,10 +2991,12 @@ class RacingScene {
     }
 
     // Glowing finish arch line & waving side beacons
-    ctx.strokeStyle = "#00e676";
+    const isDesertFinish = this.level.id === 5;
+    const archColor = isDesertFinish ? "#ffb800" : "#00e676";
+    ctx.strokeStyle = archColor;
     ctx.lineWidth = 3;
     if (glowEnabled) {
-      ctx.shadowColor = "#00e676";
+      ctx.shadowColor = archColor;
       ctx.shadowBlur = 18;
     }
     ctx.strokeRect(roadCenterX - roadHalfW, finishScreenY - cellH, roadHalfW * 2, cellH * rows);
@@ -2923,21 +3004,55 @@ class RacingScene {
     for (const side of [-1, 1]) {
       const fx = roadCenterX + side * (roadHalfW + 16);
       const wave = Math.sin(time * 8) * 4;
-      ctx.fillStyle = "#00e676";
+      ctx.fillStyle = archColor;
       ctx.beginPath();
       ctx.arc(fx, finishScreenY + wave * 0.25, 8, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isDesertFinish) {
+        // Fluttering desert oasis pennant banner
+        ctx.fillStyle = "#ff2a55";
+        ctx.beginPath();
+        ctx.moveTo(fx, finishScreenY - 12);
+        ctx.lineTo(fx + side * 24, finishScreenY - 4 + wave);
+        ctx.lineTo(fx, finishScreenY + 4);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
 
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = isDesertFinish ? "#ffe082" : "#ffffff";
     ctx.font = "900 14px Orbitron, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("FINISH", roadCenterX, finishScreenY - cellH - 10);
+    ctx.fillText(isDesertFinish ? "OASIS FINISH" : "FINISH", roadCenterX, finishScreenY - cellH - 10);
+    ctx.restore();
+  }
+
+  #drawDesertEffects(ctx, width, height, time) {
+    ctx.save();
+    // Shimmering heat-wave mirage bands
+    for (let i = 0; i < 4; i++) {
+      const hy = 70 + i * 55 + Math.sin(time * 3.5 + i) * 6;
+      const grad = ctx.createLinearGradient(0, hy - 10, 0, hy + 10);
+      grad.addColorStop(0, "transparent");
+      grad.addColorStop(0.5, "rgba(255, 200, 110, 0.08)");
+      grad.addColorStop(1, "transparent");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, hy - 10, width, 20);
+    }
+
+    // Animated sandstorm particles
+    ctx.fillStyle = "#f2c17d";
+    for (const sp of this.sandParticles) {
+      ctx.globalAlpha = sp.alpha;
+      ctx.fillRect(sp.x * width, sp.y * height, sp.size * 2.2, sp.size * 0.8);
+    }
     ctx.restore();
   }
 
   #drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled) {
     const isCountryside = this.level.id === 1;
+    const isDesert = this.level.id === 5;
     const { theme, accent } = this.world;
 
     for (const item of this.scenery) {
@@ -2949,6 +3064,35 @@ class RacingScene {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(s, s);
+
+      if (isDesert) {
+        if (item.kind === 0) {
+          // Red-rock desert mesa
+          ctx.fillStyle = "#5c2512";
+          ctx.beginPath();
+          ctx.moveTo(-22, 14);
+          ctx.lineTo(-14, -16);
+          ctx.lineTo(14, -16);
+          ctx.lineTo(22, 14);
+          ctx.closePath();
+          ctx.fill();
+        } else if (item.kind === 1) {
+          // Saguaro cactus
+          ctx.fillStyle = "#2b8a44";
+          ctx.beginPath();
+          ctx.arc(0, 0, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(-15, -3, 30, 6);
+        } else {
+          // Sun-bleached boulder
+          ctx.fillStyle = "#a6633c";
+          ctx.beginPath();
+          ctx.arc(0, 0, 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        continue;
+      }
 
       if (isCountryside) {
         if (item.kind === 0) {
@@ -3188,6 +3332,14 @@ class RacingScene {
       ctx.arc(ws.x, ws.y, ws.size, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    for (const d of this.dustTrails) {
+      ctx.globalAlpha = Math.max(0, d.life * 0.42);
+      ctx.fillStyle = "#e0a96d";
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -3315,6 +3467,26 @@ class RacingScene {
         ctx.arc(-obs.w * 0.42, 0, 4, 0, Math.PI * 2);
         ctx.arc(obs.w * 0.42, 0, 4, 0, Math.PI * 2);
         ctx.fill();
+      } else if (obs.kind === "rock") {
+        // Jagged Desert Boulder Obstacle
+        ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+        ctx.beginPath();
+        ctx.ellipse(3, 4, obs.w * 0.5, obs.h * 0.46, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = obs.body;
+        ctx.strokeStyle = obs.accent;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-obs.w * 0.45, obs.h * 0.2);
+        ctx.lineTo(-obs.w * 0.3, -obs.h * 0.45);
+        ctx.lineTo(obs.w * 0.15, -obs.h * 0.48);
+        ctx.lineTo(obs.w * 0.46, -obs.h * 0.05);
+        ctx.lineTo(obs.w * 0.34, obs.h * 0.44);
+        ctx.lineTo(-obs.w * 0.2, obs.h * 0.46);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       } else {
         // Enemy Traffic Vehicle (Sedan, Muscle, Truck, Coupe)
         const w = obs.w;
