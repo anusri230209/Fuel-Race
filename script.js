@@ -1757,6 +1757,7 @@ class RacingScene {
     this.camera = {
       x: 0,
       y: 0,
+      leadY: 0,
       shake: 0,
     };
 
@@ -1888,6 +1889,7 @@ class RacingScene {
 
     this.camera.x = 0;
     this.camera.y = 0;
+    this.camera.leadY = 0;
     this.camera.shake = 0;
 
     this.sparks = [];
@@ -2213,9 +2215,11 @@ class RacingScene {
       this.player.vx = isMergingGuide ? -Math.max(95, Math.abs(this.player.vx) * 0.3) : -(Math.abs(this.player.vx) * 0.45 + 65);
     }
 
-    // 4. Smooth Camera Follow (horizontal tracking + impact shake)
+    // 4. Smooth Top-Down Camera Follow (lateral tracking + speed look-ahead + impact shake)
     const targetCamX = this.player.x * 0.34;
-    this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * 8);
+    this.camera.x += (targetCamX - this.camera.x) * (1 - Math.exp(-8 * dt));
+    const targetLeadY = Math.max(-28, Math.min(38, (this.player.speed - 280) * 0.065));
+    this.camera.leadY += (targetLeadY - this.camera.leadY) * (1 - Math.exp(-5 * dt));
     if (this.camera.shake > 0) {
       this.camera.shake = Math.max(0, this.camera.shake - dt * 28);
     }
@@ -3013,7 +3017,7 @@ class RacingScene {
     const shakeY = this.camera.shake > 0 ? (Math.random() - 0.5) * this.camera.shake : 0;
 
     const roadCenterX = width * 0.5 - this.camera.x + shakeX;
-    const carScreenY = height * 0.74 + shakeY;
+    const carScreenY = height * 0.74 + this.camera.leadY + shakeY;
 
     // 1. Colorful World Ground Terrain
     this.#drawTerrain(ctx, width, height, roadCenterX, roadHalfW);
@@ -3490,7 +3494,7 @@ class RacingScene {
       }
     }
 
-    // Alternating Neon Rumble Curbs on Left & Right Boundaries
+    // Realistic Motorsport Rumble Curbs on Left & Right Boundaries
     const curbH = 44;
     const curbOffset = this.camera.y % (curbH * 2);
     const curbW = 11;
@@ -3498,23 +3502,17 @@ class RacingScene {
     for (let y = curbOffset - curbH * 2; y < height + curbH; y += curbH) {
       const idx = Math.floor((y - curbOffset) / curbH);
       const isAlt = Math.abs(idx) % 2 === 0;
-      ctx.fillStyle = isAlt ? accent : "#f4f7ff";
+      ctx.fillStyle = isAlt ? "#b8353b" : "#dce3ec";
       ctx.fillRect(roadCenterX - roadHalfW, y, curbW, curbH - 1);
       ctx.fillRect(roadCenterX + roadHalfW - curbW, y, curbW, curbH - 1);
     }
 
-    // Glowing boundary edge lines (Prismatic Shifting Rainbow in Level 20 Grand Finale!)
+    // Crisp Painted Edge Lines (Subtle & Grounded)
     const isUltimate = this.level.id === 20;
-    const edgeColor = isUltimate
-      ? `hsl(${Math.floor((performance.now() * 0.12) % 360)}, 100%, 60%)`
-      : accent;
+    const edgeColor = isUltimate ? "#d4a853" : "rgba(226, 232, 240, 0.72)";
     ctx.save();
     ctx.strokeStyle = edgeColor;
-    ctx.lineWidth = isUltimate ? 4 : 2.5;
-    if (glowEnabled) {
-      ctx.shadowColor = edgeColor;
-      ctx.shadowBlur = isUltimate ? 20 : 12;
-    }
+    ctx.lineWidth = isUltimate ? 3.5 : 2;
     ctx.beginPath();
     ctx.moveTo(roadCenterX - roadHalfW, 0);
     ctx.lineTo(roadCenterX - roadHalfW, height);
@@ -3728,6 +3726,31 @@ class RacingScene {
       ctx.moveTo(arrowX + side * 12, arrowY - 12);
       ctx.lineTo(arrowX + side * 12, arrowY - 2);
       ctx.stroke();
+    }
+
+    // Realistic Fuel Station Canopy & Pump Islands along the Side Route
+    const stationScreenY = carScreenY - (sr.startDist + sr.forkLen + 360 - this.player.distancePx);
+    if (stationScreenY > -160 && stationScreenY < height + 160) {
+      const stX = roadCenterX + side * (roadHalfW + sr.width + 26);
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      ctx.fillRect(stX - 24 + 6, stationScreenY - 68 + 8, 48, 136);
+      ctx.fillStyle = "#1e2633";
+      ctx.strokeStyle = "#d4a853";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(stX - 24, stationScreenY - 68, 48, 136, 5);
+      ctx.fill();
+      ctx.stroke();
+      for (const py of [-36, 0, 36]) {
+        ctx.fillStyle = "#34c77b";
+        ctx.fillRect(stX - 6, stationScreenY + py - 6, 12, 12);
+      }
+      ctx.fillStyle = "#eef2f7";
+      ctx.font = "800 9px Orbitron, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("FUEL", stX, stationScreenY - 48);
+      ctx.restore();
     }
 
     ctx.restore();
