@@ -1826,6 +1826,71 @@ body {
   transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
+.race-gauge--nitro {
+  min-width: 138px;
+  align-items: stretch;
+  gap: 0.35rem;
+  border-bottom-color: var(--accent-cyan);
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.nitro-pct {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--accent-cyan);
+}
+
+.nitro-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0077ff, var(--accent-cyan), #ffffff);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.7);
+  transition: width 0.14s linear;
+}
+
+.race-gauge--nitro.is-boosting {
+  box-shadow: 0 0 28px rgba(0, 240, 255, 0.7);
+  border-bottom-color: #ffffff;
+}
+
+.nitro-action-btn {
+  pointer-events: auto;
+  padding: 0.75rem 1.15rem;
+  background: linear-gradient(135deg, rgba(0, 120, 255, 0.35), rgba(0, 240, 255, 0.25));
+  border: 1px solid var(--accent-cyan);
+  color: #e4fcff;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.nitro-action-btn:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 0 26px rgba(0, 240, 255, 0.65);
+}
+
+.nitro-action-btn.is-active {
+  background: var(--accent-cyan);
+  color: #05070d;
+  box-shadow: 0 0 32px rgba(0, 240, 255, 0.9);
+}
+
+.nitro-action-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.touch-pedal-btn--nitro {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.28);
+}
+
 .fuel-gauge-head {
   display: flex;
   justify-content: space-between;
@@ -1984,6 +2049,10 @@ body {
   .race-touch-controls,
   .race-touch-pedals {
     display: flex;
+  }
+
+  .nitro-action-btn {
+    display: none;
   }
 
   .race-telemetry-cluster {

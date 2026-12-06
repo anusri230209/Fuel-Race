@@ -355,6 +355,23 @@ class SoundEngine {
       osc.stop(start + 0.12);
     });
   }
+
+  playNitro() {
+    const ctx = this.#ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(580, now + 0.28);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  }
 }
 
 /**
@@ -1507,6 +1524,9 @@ class RacingScene {
       speed: 260, // Forward px/sec
       distancePx: 0,
       fuel: 80,
+      nitro: 100,
+      nitroActive: false,
+      nitroIntensity: 0,
       score: 0,
       lives: 3,
       invulnTimer: 0,
@@ -1535,6 +1555,7 @@ class RacingScene {
     this.exhaust = [];
     this.skidMarks = [];
     this.driftSmoke = [];
+    this.nitroTrails = [];
     this.fuelCans = [];
     this.traffic = [];
     this.pickupBursts = [];
@@ -1576,6 +1597,9 @@ class RacingScene {
     this.player.speed = 240;
     this.player.distancePx = 0;
     this.player.fuel = 80;
+    this.player.nitro = 100;
+    this.player.nitroActive = false;
+    this.player.nitroIntensity = 0;
     this.player.score = 0;
     this.player.lives = 3;
     this.player.invulnTimer = 0;
@@ -1589,6 +1613,7 @@ class RacingScene {
     this.exhaust = [];
     this.skidMarks = [];
     this.driftSmoke = [];
+    this.nitroTrails = [];
     this.fuelCans = [];
     this.traffic = [];
     this.pickupBursts = [];
@@ -1613,6 +1638,20 @@ class RacingScene {
     this.input.up = false;
     this.input.down = false;
     this.input.drift = false;
+  }
+
+  activateNitro() {
+    if (this.player.nitroActive || this.player.nitro < 18) return;
+    this.player.nitroActive = true;
+    this.sound.playNitro();
+    this.camera.shake = Math.max(this.camera.shake, 5.5);
+    this.floatingPopups.push({
+      x: this.player.x,
+      y: -54,
+      text: "NITRO BOOST!",
+      color: "#00f0ff",
+      life: 1,
+    });
   }
 
   #initScenery() {
@@ -1640,14 +1679,33 @@ class RacingScene {
 
   update(dt, width, height) {
     const roadHalfW = this.#getRoadHalfWidth(width);
-    const maxSpeed = 520 + (this.car.stats.speed / 100) * 280;
-    const cruiseSpeed = 340;
-    const accelRate = 240 + (this.car.stats.accel / 100) * 160;
+
+    // 0. Nitro Boost & Recharge System
+    if (this.player.nitroActive) {
+      const drain = 34 - (this.car.stats.nitro / 100) * 8;
+      this.player.nitro = Math.max(0, this.player.nitro - drain * dt);
+      if (this.player.nitro <= 0) {
+        this.player.nitroActive = false;
+      }
+    } else {
+      const driftRecharge = this.player.driftIntensity > 0.35 ? 14 : 0;
+      this.player.nitro = Math.min(100, this.player.nitro + (8 + driftRecharge) * dt);
+    }
+
+    const targetNitroInt = this.player.nitroActive ? 1 : 0;
+    this.player.nitroIntensity += (targetNitroInt - this.player.nitroIntensity) * (1 - Math.exp(-10 * dt));
+
+    const maxSpeed = 520 + (this.car.stats.speed / 100) * 280 + this.player.nitroIntensity * 320;
+    const cruiseSpeed = 340 + this.player.nitroIntensity * 380;
+    const accelRate = 240 + (this.car.stats.accel / 100) * 160 + this.player.nitroIntensity * 420;
     const steerAccel = 1650 + (this.car.stats.handling / 100) * 850;
     const maxSteerSpeed = 360 + (this.car.stats.handling / 100) * 120;
 
-    // 1. Forward Speed (smooth arcade auto-cruise + throttle/brake)
-    if (this.input.up) {
+    // 1. Forward Speed (smooth arcade auto-cruise + throttle/brake + nitro surge)
+    if (this.player.nitroActive) {
+      this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
+      this.camera.shake = Math.max(this.camera.shake, 2.2);
+    } else if (this.input.up) {
       this.player.speed = Math.min(maxSpeed, this.player.speed + accelRate * dt);
     } else if (this.input.down) {
       this.player.speed = Math.max(95, this.player.speed - 520 * dt);
@@ -1734,6 +1792,32 @@ class RacingScene {
       sm.size += dt * 14;
       sm.life -= dt * 2.1;
       if (sm.life <= 0) this.driftSmoke.splice(i, 1);
+    }
+
+    // Neon motion trails while boosting
+    if (this.player.nitroIntensity > 0.12) {
+      const cosA = Math.cos(this.player.angle);
+      const sinA = Math.sin(this.player.angle);
+      const rearY = 34;
+      for (const side of [-1, 1]) {
+        const tx = this.player.x + side * 14 * cosA - rearY * sinA;
+        const ty = side * 14 * sinA + rearY * cosA;
+        this.nitroTrails.push({
+          x: tx,
+          y: ty,
+          len: 28 + this.player.nitroIntensity * 34,
+          life: this.player.nitroIntensity,
+        });
+      }
+    }
+
+    for (let i = this.nitroTrails.length - 1; i >= 0; i--) {
+      const nt = this.nitroTrails[i];
+      nt.y += this.player.speed * dt;
+      nt.life -= dt * 4.2;
+      if (nt.life <= 0 || nt.y > height * 0.45) {
+        this.nitroTrails.splice(i, 1);
+      }
     }
 
     // 3. Road Boundary Collision Detection (with Dynamic Branching Side Route)
@@ -2038,6 +2122,7 @@ class RacingScene {
 
   #collectFuelCanister(can) {
     this.player.fuel = Math.min(100, this.player.fuel + can.fuelValue);
+    this.player.nitro = Math.min(100, this.player.nitro + 12);
     this.player.score += can.points;
     this.refuelFlash = 0.38;
     this.sound.playFuelPickup(can.isSideRoute);
@@ -2232,17 +2317,17 @@ class RacingScene {
     this.#drawFloatingPopups(ctx);
     ctx.restore();
 
-    // 6. High-Speed Wind Streaks
-    if (this.player.speed > 380) {
+    // 6. High-Speed & Nitro Boost Wind Streaks
+    if (this.player.speed > 380 || this.player.nitroIntensity > 0.1) {
       ctx.save();
-      const speedAlpha = Math.min(1, (this.player.speed - 380) / 360);
-      ctx.strokeStyle = this.world.accent;
+      const speedAlpha = Math.min(1, Math.max((this.player.speed - 380) / 360, this.player.nitroIntensity));
+      ctx.strokeStyle = this.player.nitroIntensity > 0.2 ? "#00f0ff" : this.world.accent;
       for (const w of this.windLines) {
-        ctx.globalAlpha = w.alpha * speedAlpha;
-        ctx.lineWidth = 1.2;
+        ctx.globalAlpha = w.alpha * speedAlpha * (1 + this.player.nitroIntensity * 0.7);
+        ctx.lineWidth = 1.2 + this.player.nitroIntensity * 1.4;
         ctx.beginPath();
         ctx.moveTo(width * 0.5 + w.x, w.y);
-        ctx.lineTo(width * 0.5 + w.x, w.y + w.len);
+        ctx.lineTo(width * 0.5 + w.x, w.y + w.len * (1 + this.player.nitroIntensity * 0.85));
         ctx.stroke();
       }
       ctx.restore();
@@ -2508,6 +2593,20 @@ class RacingScene {
       ctx.beginPath();
       ctx.arc(sm.x, sm.y, sm.size, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    for (const nt of this.nitroTrails) {
+      ctx.globalAlpha = Math.max(0, nt.life * 0.75);
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 4;
+      if (glowEnabled) {
+        ctx.shadowColor = "#00f0ff";
+        ctx.shadowBlur = 14;
+      }
+      ctx.beginPath();
+      ctx.moveTo(nt.x, nt.y);
+      ctx.lineTo(nt.x, nt.y + nt.len);
+      ctx.stroke();
     }
 
     for (const p of this.exhaust) {
@@ -2803,6 +2902,33 @@ class RacingScene {
     ctx.fillRect(-w * 0.4, h * 0.44, w * 0.25, 4);
     ctx.fillRect(w * 0.15, h * 0.44, w * 0.25, 4);
 
+    // 8. Blue Afterburner Nitro Flames Behind Car
+    if (this.player.nitroIntensity > 0.05) {
+      const ni = this.player.nitroIntensity;
+      for (const side of [-1, 1]) {
+        const fx = side * w * 0.24;
+        const flicker = 0.82 + 0.35 * Math.sin(time * 48 + side * 2);
+        const flameLen = (26 + 34 * ni) * flicker;
+
+        const flameGrad = ctx.createLinearGradient(fx, h * 0.48, fx, h * 0.48 + flameLen);
+        flameGrad.addColorStop(0, "#ffffff");
+        flameGrad.addColorStop(0.35, "#00f0ff");
+        flameGrad.addColorStop(1, "rgba(0, 102, 255, 0)");
+
+        ctx.fillStyle = flameGrad;
+        if (glowEnabled) {
+          ctx.shadowColor = "#00f0ff";
+          ctx.shadowBlur = 18;
+        }
+        ctx.beginPath();
+        ctx.moveTo(fx - 6 * ni, h * 0.47);
+        ctx.lineTo(fx + 6 * ni, h * 0.47);
+        ctx.lineTo(fx, h * 0.47 + flameLen);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
     ctx.restore();
   }
 }
@@ -2868,6 +2994,7 @@ class FuelRushApp {
       speed: 0,
       score: 0,
       fuel: 80,
+      nitro: 100,
     };
 
     window.FUEL_RUSH_SELECTED_CAR = this.state.selectedCar;
@@ -3055,6 +3182,15 @@ class FuelRushApp {
     bindTouchControl("touch-brake", "down");
     bindTouchControl("touch-drift", "drift");
 
+    document.getElementById("btn-nitro")?.addEventListener("click", () => {
+      this.racingScene.activateNitro();
+    });
+
+    document.getElementById("touch-nitro")?.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      this.racingScene.activateNitro();
+    });
+
     window.addEventListener("blur", () => this.racingScene.clearInput());
 
     // Keyboard navigation & Racing controls
@@ -3079,6 +3215,7 @@ class FuelRushApp {
         if (e.key === "ArrowUp" || k === "w") this.racingScene.input.up = true;
         if (e.key === "ArrowDown" || k === "s") this.racingScene.input.down = true;
         if (e.key === " " || e.key === "Shift") this.racingScene.input.drift = true;
+        if (k === "n" || k === "e") this.racingScene.activateNitro();
       }
     });
 
@@ -3158,6 +3295,7 @@ class FuelRushApp {
       speed: this.racingScene.player.speed * 0.42,
       score: 0,
       fuel: this.racingScene.player.fuel,
+      nitro: this.racingScene.player.nitro,
     };
     if (this.raceOverlay) {
       this.raceOverlay.style.setProperty("--race-accent", world.accent);
@@ -3425,6 +3563,20 @@ class FuelRushApp {
       this.hudDisplay.speed += (targetKmh - this.hudDisplay.speed) * smooth;
       this.hudDisplay.score += (this.racingScene.player.score - this.hudDisplay.score) * smooth;
       this.hudDisplay.fuel += (this.racingScene.player.fuel - this.hudDisplay.fuel) * smooth;
+      this.hudDisplay.nitro += (this.racingScene.player.nitro - this.hudDisplay.nitro) * smooth;
+
+      const nitroBarEl = document.getElementById("race-nitro-bar");
+      const nitroValEl = document.getElementById("race-nitro-val");
+      const nitroGaugeEl = document.getElementById("race-nitro-gauge");
+      const nitroBtnEl = document.getElementById("btn-nitro");
+      const nitroPct = Math.round(this.hudDisplay.nitro);
+      if (nitroBarEl) nitroBarEl.style.width = `${Math.max(0, Math.min(100, this.hudDisplay.nitro))}%`;
+      if (nitroValEl) nitroValEl.textContent = `${nitroPct}%`;
+      if (nitroGaugeEl) nitroGaugeEl.classList.toggle("is-boosting", this.racingScene.player.nitroActive);
+      if (nitroBtnEl) {
+        nitroBtnEl.classList.toggle("is-active", this.racingScene.player.nitroActive);
+        nitroBtnEl.disabled = !this.racingScene.player.nitroActive && this.racingScene.player.nitro < 18;
+      }
 
       const speedEl = document.getElementById("race-speed");
       const distEl = document.getElementById("race-distance");

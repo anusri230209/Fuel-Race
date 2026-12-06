@@ -119,7 +119,7 @@
           <span class="telemetry-sep" aria-hidden="true">/</span>
           <span class="telemetry-item">DPR: <strong id="canvas-dpr">1.0</strong></span>
           <span class="telemetry-sep" aria-hidden="true">/</span>
-          <span class="telemetry-item">BUILD: <strong>v0.10.0-routes</strong></span>
+          <span class="telemetry-item">BUILD: <strong>v0.11.0-nitro</strong></span>
         </div>
       </footer>
     </div>
@@ -302,7 +302,7 @@
       </div>
 
       <div class="race-controls-hint" id="race-controls-hint">
-        <span>STEER: &larr; &rarr; / A D &bull; ACCEL: &uarr; / W &bull; BRAKE: &darr; / S &bull; DRIFT: SPACE / SHIFT</span>
+        <span>STEER: &larr; &rarr; / A D &bull; ACCEL: &uarr; / W &bull; BRAKE: &darr; / S &bull; DRIFT: SPACE &bull; NITRO: N / E</span>
       </div>
 
       <footer class="race-bottom">
@@ -312,6 +312,18 @@
         </div>
 
         <div class="race-telemetry-cluster">
+          <div class="race-gauge race-gauge--nitro" id="race-nitro-gauge">
+            <div class="fuel-gauge-head">
+              <span class="gauge-label">NITRO</span>
+              <strong id="race-nitro-val" class="nitro-pct">100%</strong>
+            </div>
+            <div class="fuel-bar-track">
+              <div id="race-nitro-bar" class="nitro-bar-fill" style="width: 100%"></div>
+            </div>
+          </div>
+          <button type="button" id="btn-nitro" class="nitro-action-btn" aria-label="Activate Nitro Boost">
+            <span>NITRO</span>
+          </button>
           <div class="race-gauge race-gauge--fuel" id="race-fuel-gauge">
             <div class="fuel-gauge-head">
               <span class="gauge-label">FUEL</span>
@@ -336,6 +348,7 @@
         </div>
 
         <div class="race-touch-pedals" aria-label="Touch Pedals">
+          <button type="button" id="touch-nitro" class="touch-pedal-btn touch-pedal-btn--nitro" aria-label="Nitro Boost">N2O</button>
           <button type="button" id="touch-drift" class="touch-pedal-btn touch-pedal-btn--drift" aria-label="Drift">DRIFT</button>
           <button type="button" id="touch-brake" class="touch-pedal-btn touch-pedal-btn--brake" aria-label="Brake">BRK</button>
           <button type="button" id="touch-gas" class="touch-pedal-btn touch-pedal-btn--gas" aria-label="Accelerate">GAS</button>
