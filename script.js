@@ -128,7 +128,7 @@ const WORLD_DATA = Object.freeze([
     levels: [
       { id: 1, name: "FIRST DRIVE", difficulty: "ROOKIE", distance: "1.6 KM" },
       { id: 2, name: "TRAFFIC RUSH", difficulty: "PRO", distance: "2.4 KM" },
-      { id: 3, name: "HYPER OVERPASS", difficulty: "PRO", distance: "3.2 KM" },
+      { id: 3, name: "SPLIT ROADS", difficulty: "PRO", distance: "3.2 KM" },
       { id: 4, name: "LASER TUNNEL", difficulty: "PRO", distance: "3.6 KM" },
       { id: 5, name: "METRO KINGPIN", difficulty: "BOSS", distance: "4.2 KM" },
     ],
@@ -1600,6 +1600,7 @@ class RacingScene {
       width: 132,
       entered: false,
       cleared: false,
+      damagedInShortcut: false,
       nextRouteDist: 1800,
     };
 
@@ -1651,11 +1652,13 @@ class RacingScene {
     this.sideRoute.active = false;
     this.sideRoute.entered = false;
     this.sideRoute.cleared = false;
+    this.sideRoute.damagedInShortcut = false;
     const isLevel1 = this.level.id === 1;
     const isLevel2 = this.level.id === 2;
-    this.sideRoute.width = isLevel1 ? 146 : 132;
-    this.sideRoute.straightLen = isLevel1 ? 1450 : 1850;
-    this.sideRoute.startDist = isLevel1 ? 1400 : isLevel2 ? 1250 : 1800;
+    const isLevel3 = this.level.id === 3;
+    this.sideRoute.width = isLevel1 ? 146 : isLevel3 ? 136 : 132;
+    this.sideRoute.straightLen = isLevel1 ? 1450 : isLevel3 ? 1750 : 1850;
+    this.sideRoute.startDist = isLevel1 ? 1400 : isLevel2 ? 1250 : isLevel3 ? 950 : 1800;
     this.sideRoute.nextRouteDist = this.sideRoute.startDist;
     this.clearInput();
     this.#initScenery();
@@ -2108,6 +2111,9 @@ class RacingScene {
     this.camera.shake = 14;
     this.player.invulnTimer = 1.6;
     this.player.lives = Math.max(0, this.player.lives - 1);
+    if (this.sideRoute.active && this.sideRoute.entered) {
+      this.sideRoute.damagedInShortcut = true;
+    }
 
     const impactX = (this.player.x + obs.x) * 0.5;
     const impactY = obs.y * 0.5;
@@ -2275,14 +2281,16 @@ class RacingScene {
 
     if (!sr.active && d >= sr.nextRouteDist - height) {
       sr.active = true;
-      sr.side = Math.random() > 0.5 ? 1 : -1;
+      sr.side = this.level.id === 3 ? -sr.side : Math.random() > 0.5 ? 1 : -1;
       sr.startDist = sr.nextRouteDist;
       sr.entered = false;
       sr.cleared = false;
+      sr.damagedInShortcut = false;
 
       // Spawn high-reward fuel canisters inside the shortcut lane
-      const count = this.level.id === 2 ? 4 : 3;
-      const stepDist = this.level.id === 2 ? 410 : 520;
+      const isLevel3 = this.level.id === 3;
+      const count = this.level.id === 2 || isLevel3 ? 4 : 3;
+      const stepDist = this.level.id === 2 || isLevel3 ? 400 : 520;
       const laneX = sr.side * (roadHalfW + sr.width * 0.48);
       for (let i = 0; i < count; i++) {
         const canDist = sr.startDist + sr.forkLen + 220 + i * stepDist;
@@ -2291,10 +2299,30 @@ class RacingScene {
           y: -(canDist - d),
           isSideRoute: true,
           fuelValue: 32,
-          points: 400,
+          points: isLevel3 ? 450 : 400,
           phase: i * 0.9,
           magnetized: false,
         });
+      }
+
+      // Level 3: Add dangerous shortcut barriers for true risk-vs-reward
+      if (isLevel3) {
+        const barrierArch = TRAFFIC_ARCHETYPES[4];
+        for (let b = 0; b < 2; b++) {
+          const bDist = sr.startDist + sr.forkLen + 450 + b * 720;
+          const offset = b % 2 === 0 ? 0.34 : 0.64;
+          this.traffic.push({
+            x: sr.side * (roadHalfW + sr.width * offset),
+            y: -(bDist - d),
+            w: barrierArch.w,
+            h: barrierArch.h,
+            kind: barrierArch.kind,
+            speed: barrierArch.speed,
+            body: barrierArch.body,
+            accent: barrierArch.accent,
+            phase: b * 1.4,
+          });
+        }
       }
     }
 
@@ -2317,19 +2345,20 @@ class RacingScene {
 
       if (sr.entered && !sr.cleared && d > sr.startDist + total - 80) {
         sr.cleared = true;
-        this.player.score += 200;
+        const smartBonus = this.level.id === 3 && !sr.damagedInShortcut ? 500 : 200;
+        this.player.score += smartBonus;
         this.floatingPopups.push({
           x: this.player.x,
           y: -50,
-          text: "ROUTE CLEARED +200!",
+          text: smartBonus === 500 ? "SMART ROUTE! +500" : "ROUTE CLEARED +200!",
           color: "#00e676",
-          life: 1.15,
+          life: 1.2,
         });
       }
 
       if (d > sr.startDist + total + height * 0.6) {
         sr.active = false;
-        sr.nextRouteDist = d + 3400;
+        sr.nextRouteDist = d + (this.level.id === 3 ? 1350 : 3400);
       }
     }
   }
@@ -2447,6 +2476,25 @@ class RacingScene {
       // Illuminated urban sidewalks
       const sideW = 30;
       ctx.fillStyle = "#162038";
+      ctx.fillRect(roadCenterX - roadHalfW - sideW, 0, sideW, height);
+      ctx.fillRect(roadCenterX + roadHalfW, 0, sideW, height);
+      return;
+    }
+
+    if (this.level.id === 3) {
+      // Level 3: Twilight Neon Overpass & Viaduct Girders
+      ctx.fillStyle = "#0b071a";
+      ctx.fillRect(0, 0, width, height);
+
+      const girderStep = 180;
+      const offsetY = this.camera.y % girderStep;
+      ctx.fillStyle = "rgba(184, 77, 255, 0.1)";
+      for (let y = offsetY - girderStep; y < height + girderStep; y += girderStep) {
+        ctx.fillRect(0, y, width, 16);
+      }
+
+      const sideW = 24;
+      ctx.fillStyle = "rgba(255, 42, 85, 0.14)";
       ctx.fillRect(roadCenterX - roadHalfW - sideW, 0, sideW, height);
       ctx.fillRect(roadCenterX + roadHalfW, 0, sideW, height);
       return;
@@ -2643,6 +2691,44 @@ class RacingScene {
         ctx.lineTo(cx + 10, pt.screenY + 8);
         ctx.stroke();
       }
+    }
+
+    // Diamond Warning Sign & Directional Road Arrows ahead of the split
+    const forkScreenY = carScreenY - (sr.startDist - this.player.distancePx);
+    if (forkScreenY > -120 && forkScreenY < height + 180) {
+      const signX = roadCenterX + side * (roadHalfW + 24);
+      const signY = forkScreenY + 130;
+      const blink = 0.65 + 0.35 * Math.sin(time * 7);
+
+      ctx.globalAlpha = blink;
+      ctx.save();
+      ctx.translate(signX, signY);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "#ffb800";
+      ctx.strokeStyle = "#05070d";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-13, -13, 26, 26);
+      ctx.strokeRect(-13, -13, 26, 26);
+      ctx.restore();
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#05070d";
+      ctx.font = "900 15px Orbitron, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", signX, signY + 5);
+
+      // Painted glowing road arrow pointing into the shortcut
+      const arrowX = roadCenterX + side * (roadHalfW - 42);
+      const arrowY = forkScreenY + 60;
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(arrowX - side * 12, arrowY + 12);
+      ctx.lineTo(arrowX + side * 12, arrowY - 12);
+      ctx.lineTo(arrowX + side * 2, arrowY - 12);
+      ctx.moveTo(arrowX + side * 12, arrowY - 12);
+      ctx.lineTo(arrowX + side * 12, arrowY - 2);
+      ctx.stroke();
     }
 
     ctx.restore();
