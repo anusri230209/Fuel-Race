@@ -5629,6 +5629,7 @@ class FuelRushApp {
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    const isFinalVictory = level && level.id === 20;
     const goldPalette = [
       "#FFF8DC",
       "#FCE38A",
@@ -5638,6 +5639,17 @@ class FuelRushApp {
       "#B8860B",
       "#FFE680",
     ];
+    const diwaliPalette = [
+      "#FFD700",
+      "#FF3B6B",
+      "#34D399",
+      "#38BDF8",
+      "#C084FC",
+      "#FB923C",
+      "#F472B6",
+      "#FFF3B0",
+    ];
+    const confettiPalette = isFinalVictory ? [...goldPalette, "#FF4D79", "#38BDF8", "#34D399", "#C084FC"] : goldPalette;
     const shapes = ["rect", "ribbon", "diamond", "circle"];
     const pieces = [];
     const burstCount = width < 600 ? 75 : 95;
@@ -5663,9 +5675,10 @@ class FuelRushApp {
         tiltSpeed: 4 + Math.random() * 7,
         swayPhase: Math.random() * Math.PI * 2,
         swayAmp: 18 + Math.random() * 34,
-        color: goldPalette[i % goldPalette.length],
+        color: confettiPalette[i % confettiPalette.length],
         shape: shapes[i % shapes.length],
         shimmer: Math.random() > 0.45,
+        recycle: false,
       });
     }
 
@@ -5685,9 +5698,10 @@ class FuelRushApp {
         tiltSpeed: 3.5 + Math.random() * 6.5,
         swayPhase: Math.random() * Math.PI * 2,
         swayAmp: 22 + Math.random() * 40,
-        color: goldPalette[(i + 2) % goldPalette.length],
+        color: confettiPalette[(i + 2) % confettiPalette.length],
         shape: shapes[(i + 1) % shapes.length],
         shimmer: Math.random() > 0.35,
+        recycle: isFinalVictory,
       });
     }
 
@@ -5704,7 +5718,80 @@ class FuelRushApp {
       });
     }
 
-    const durationMs = 3800;
+    // Diwali Final Victory: Rockets, Aerial Fireworks & Flower-Pot Fountains (Busvanam)
+    const rockets = [];
+    const fireworkParticles = [];
+    const fireworkRings = [];
+    const fountainSparks = [];
+    const busvanams = isFinalVictory
+      ? (width < 600 ? [0.12, 0.88] : [0.09, 0.23, 0.77, 0.91]).map((rx) => ({
+          x: width * rx,
+          y: height - 8,
+          phase: Math.random() * Math.PI * 2,
+        }))
+      : [];
+
+    const spawnRocket = () => {
+      const c1 = diwaliPalette[Math.floor(Math.random() * diwaliPalette.length)];
+      const c2 = diwaliPalette[Math.floor(Math.random() * diwaliPalette.length)];
+      const patterns = ["chrysanthemum", "ring", "willow", "starburst"];
+      rockets.push({
+        x: width * (0.08 + Math.random() * 0.84),
+        y: height + 12,
+        vx: (Math.random() - 0.5) * 95,
+        vy: -(540 + Math.random() * 230),
+        targetY: height * (0.12 + Math.random() * 0.32),
+        color: c1,
+        accent: c2,
+        pattern: patterns[Math.floor(Math.random() * patterns.length)],
+        trail: [],
+      });
+    };
+
+    const explodeRocket = (r) => {
+      fireworkRings.push({ x: r.x, y: r.y, radius: 6, maxRadius: 58 + Math.random() * 34, color: r.color, life: 1 });
+      const count = width < 600 ? 36 : 54;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
+        let speed = 130 + Math.random() * 210;
+        let gravity = 165;
+        let drag = 0.965;
+        let decay = 0.72 + Math.random() * 0.35;
+        if (r.pattern === "ring") {
+          speed = i % 2 === 0 ? 225 : 135;
+        } else if (r.pattern === "willow") {
+          speed = 95 + Math.random() * 145;
+          gravity = 230;
+          decay = 0.55 + Math.random() * 0.25;
+        } else if (r.pattern === "starburst") {
+          speed = 160 + (i % 3) * 75;
+        }
+        fireworkParticles.push({
+          x: r.x,
+          y: r.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          gravity,
+          drag,
+          color: r.pattern === "willow" ? "#FFD966" : i % 3 === 0 ? r.accent : r.color,
+          size: 2.2 + Math.random() * 2.4,
+          life: 1,
+          decay,
+          twinkle: r.pattern === "starburst" || Math.random() > 0.6,
+        });
+      }
+      if (fireworkParticles.length > 420) {
+        fireworkParticles.splice(0, fireworkParticles.length - 420);
+      }
+    };
+
+    let rocketCooldown = 0;
+    if (isFinalVictory) {
+      for (let i = 0; i < 4; i++) spawnRocket();
+      rocketCooldown = 0.35;
+    }
+
+    const durationMs = isFinalVictory ? Infinity : 3800;
     const fadeStartMs = 2300;
     const startTime = performance.now();
     let prevTime = startTime;
@@ -5718,22 +5805,183 @@ class FuelRushApp {
       const dt = Math.min(0.05, (now - prevTime) / 1000);
       prevTime = now;
 
-      const globalAlpha =
-        elapsed < fadeStartMs
+      const globalAlpha = isFinalVictory
+        ? 1
+        : elapsed < fadeStartMs
           ? 1
           : Math.max(0, 1 - (elapsed - fadeStartMs) / (durationMs - fadeStartMs));
 
       ctx.clearRect(0, 0, width, height);
 
       // Subtle golden light aura at center
-      const auraAlpha = globalAlpha * (elapsed < 700 ? (elapsed / 700) * 0.28 : 0.28 * Math.max(0, 1 - (elapsed - 700) / 1800));
+      const auraAlpha = isFinalVictory
+        ? 0.2 + 0.06 * Math.sin(elapsed * 0.003)
+        : globalAlpha * (elapsed < 700 ? (elapsed / 700) * 0.28 : 0.28 * Math.max(0, 1 - (elapsed - 700) / 1800));
       if (auraAlpha > 0.01) {
-        const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(width, height) * 0.45);
+        const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(width, height) * 0.48);
         grad.addColorStop(0, `rgba(255, 232, 145, ${auraAlpha})`);
         grad.addColorStop(0.45, `rgba(229, 170, 50, ${auraAlpha * 0.45})`);
         grad.addColorStop(1, "rgba(212, 168, 83, 0)");
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, width, height);
+      }
+
+      if (isFinalVictory) {
+        // Continuous rocket launches
+        rocketCooldown -= dt;
+        if (rocketCooldown <= 0) {
+          spawnRocket();
+          if (Math.random() > 0.55) spawnRocket();
+          rocketCooldown = 0.36 + Math.random() * 0.38;
+        }
+
+        // Update & draw Busvanam (flower-pot fountains) along the bottom
+        for (const bv of busvanams) {
+          bv.phase += dt * 12;
+          const potGrad = ctx.createRadialGradient(bv.x, bv.y, 2, bv.x, bv.y - 14, 34);
+          potGrad.addColorStop(0, "rgba(255, 240, 165, 0.9)");
+          potGrad.addColorStop(0.45, "rgba(251, 146, 60, 0.45)");
+          potGrad.addColorStop(1, "rgba(251, 146, 60, 0)");
+          ctx.fillStyle = potGrad;
+          ctx.beginPath();
+          ctx.arc(bv.x, bv.y - 8, 34, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cone body
+          ctx.fillStyle = "#D49422";
+          ctx.beginPath();
+          ctx.moveTo(bv.x - 10, bv.y);
+          ctx.lineTo(bv.x + 10, bv.y);
+          ctx.lineTo(bv.x + 4, bv.y - 16);
+          ctx.lineTo(bv.x - 4, bv.y - 16);
+          ctx.closePath();
+          ctx.fill();
+
+          const emitCount = width < 600 ? 2 : 3;
+          for (let k = 0; k < emitCount; k++) {
+            const spread = (Math.random() - 0.5) * 0.54;
+            const spd = 250 + Math.random() * 260;
+            fountainSparks.push({
+              x: bv.x + (Math.random() - 0.5) * 5,
+              y: bv.y - 16,
+              vx: Math.sin(spread) * spd,
+              vy: -Math.cos(spread) * spd,
+              gravity: 370,
+              color: diwaliPalette[Math.floor(Math.random() * diwaliPalette.length)],
+              size: 1.8 + Math.random() * 2.2,
+              life: 1,
+              decay: 0.9 + Math.random() * 0.5,
+            });
+          }
+        }
+        if (fountainSparks.length > 260) {
+          fountainSparks.splice(0, fountainSparks.length - 260);
+        }
+
+        // Draw & update fountain sparks
+        for (let i = fountainSparks.length - 1; i >= 0; i--) {
+          const sp = fountainSparks[i];
+          sp.vy += sp.gravity * dt;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.life -= sp.decay * dt;
+          if (sp.life <= 0 || sp.y > height + 10) {
+            fountainSparks.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, sp.life);
+          ctx.fillStyle = sp.color;
+          ctx.shadowColor = sp.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Update & draw climbing rockets with glowing trails
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          r.trail.push({ x: r.x, y: r.y });
+          if (r.trail.length > 14) r.trail.shift();
+          r.vy += 120 * dt;
+          r.x += r.vx * dt;
+          r.y += r.vy * dt;
+
+          // Trail glow
+          for (let t = 0; t < r.trail.length; t++) {
+            const pt = r.trail[t];
+            const ratio = (t + 1) / r.trail.length;
+            ctx.save();
+            ctx.globalAlpha = ratio * 0.85;
+            ctx.fillStyle = t > r.trail.length - 4 ? "#FFF8DC" : r.color;
+            ctx.shadowColor = r.color;
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 1.5 + ratio * 2.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Rocket head
+          ctx.save();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.shadowColor = r.color;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, 3.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          if (r.y <= r.targetY || r.vy >= -90) {
+            explodeRocket(r);
+            rockets.splice(i, 1);
+          }
+        }
+
+        // Shockwave rings
+        for (let i = fireworkRings.length - 1; i >= 0; i--) {
+          const rg = fireworkRings[i];
+          rg.radius += (rg.maxRadius - rg.radius) * Math.min(1, dt * 8);
+          rg.life -= dt * 2.4;
+          if (rg.life <= 0) {
+            fireworkRings.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = rg.life * 0.55;
+          ctx.strokeStyle = rg.color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(rg.x, rg.y, rg.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Aerial firework burst particles
+        for (let i = fireworkParticles.length - 1; i >= 0; i--) {
+          const fp = fireworkParticles[i];
+          fp.vx *= Math.pow(fp.drag, dt * 60);
+          fp.vy = fp.vy * Math.pow(fp.drag, dt * 60) + fp.gravity * dt;
+          fp.x += fp.vx * dt;
+          fp.y += fp.vy * dt;
+          fp.life -= fp.decay * dt;
+          if (fp.life <= 0) {
+            fireworkParticles.splice(i, 1);
+            continue;
+          }
+          const twinkleAlpha = fp.twinkle ? 0.55 + 0.45 * Math.sin(elapsed * 0.02 + i) : 1;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, fp.life * twinkleAlpha);
+          ctx.fillStyle = fp.color;
+          ctx.shadowColor = fp.color;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(fp.x, fp.y, fp.size * Math.max(0.45, fp.life), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
 
       // Update & draw golden confetti pieces
@@ -5746,7 +5994,15 @@ class FuelRushApp {
         p.rot += p.rotSpeed * dt;
         p.tilt += p.tiltSpeed * dt;
 
-        if (p.y > height + 30) continue;
+        if (p.y > height + 30) {
+          if (p.recycle) {
+            p.x = Math.random() * width;
+            p.y = -20;
+            p.vx = (Math.random() - 0.5) * 55;
+            p.vy = 150 + Math.random() * 230;
+          }
+          continue;
+        }
 
         const flipScale = Math.max(0.18, Math.abs(Math.cos(p.tilt)));
         ctx.save();
@@ -5785,6 +6041,10 @@ class FuelRushApp {
       for (const s of sparkles) {
         s.phase += s.speed * dt;
         s.y += s.vy * dt;
+        if (isFinalVictory && s.y > height + 10) {
+          s.y = -10;
+          s.x = Math.random() * width;
+        }
         const twinkle = Math.max(0, Math.sin(s.phase));
         if (twinkle <= 0.05) continue;
         ctx.save();
