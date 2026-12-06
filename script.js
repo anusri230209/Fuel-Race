@@ -317,6 +317,27 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.15);
   }
+
+  playFuelPickup(isBonus = false) {
+    const ctx = this.#ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = isBonus ? [587, 880, 1174] : [523, 784];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.15, start + 0.08);
+      gain.gain.setValueAtTime(0.065, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.12);
+    });
+  }
 }
 
 /**
@@ -1460,6 +1481,8 @@ class RacingScene {
       driftIntensity: 0,
       speed: 260, // Forward px/sec
       distancePx: 0,
+      fuel: 80,
+      score: 0,
       width: 44,
       height: 82,
     };
@@ -1483,8 +1506,14 @@ class RacingScene {
     this.exhaust = [];
     this.skidMarks = [];
     this.driftSmoke = [];
+    this.fuelCans = [];
+    this.pickupBursts = [];
+    this.pickupRings = [];
+    this.floatingPopups = [];
     this.windLines = [];
     this.bumpCooldown = 0;
+    this.fuelSpawnTimer = 0;
+    this.refuelFlash = 0;
 
     this.#initScenery();
     this.#initWindLines();
@@ -1502,6 +1531,8 @@ class RacingScene {
     this.player.driftIntensity = 0;
     this.player.speed = 240;
     this.player.distancePx = 0;
+    this.player.fuel = 80;
+    this.player.score = 0;
 
     this.camera.x = 0;
     this.camera.y = 0;
@@ -1511,7 +1542,13 @@ class RacingScene {
     this.exhaust = [];
     this.skidMarks = [];
     this.driftSmoke = [];
+    this.fuelCans = [];
+    this.pickupBursts = [];
+    this.pickupRings = [];
+    this.floatingPopups = [];
     this.bumpCooldown = 0;
+    this.fuelSpawnTimer = 0.4;
+    this.refuelFlash = 0;
     this.clearInput();
     this.#initScenery();
   }
@@ -1712,6 +1749,128 @@ class RacingScene {
         w.x = (Math.random() - 0.5) * width * 1.1;
       }
     }
+
+    // 7. Fuel Consumption & Spawning / Magnetic Pickup
+    const drainRate = 2.0 + (this.player.speed / 720) * 2.2;
+    this.player.fuel = Math.max(0, this.player.fuel - drainRate * dt);
+    if (this.refuelFlash > 0) this.refuelFlash = Math.max(0, this.refuelFlash - dt);
+
+    this.fuelSpawnTimer -= dt;
+    if (this.fuelSpawnTimer <= 0) {
+      this.#spawnFuelCanister(roadHalfW, height);
+      this.fuelSpawnTimer = 0.95 + Math.random() * 0.75;
+    }
+
+    const magnetRadius = 148;
+    const collectRadius = 36;
+    for (let i = this.fuelCans.length - 1; i >= 0; i--) {
+      const can = this.fuelCans[i];
+      can.y += this.player.speed * dt;
+      can.phase += dt * 3.8;
+
+      const dx = this.player.x - can.x;
+      const dy = -can.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < magnetRadius) {
+        can.magnetized = true;
+        const pull = 1 - Math.exp(-11 * dt);
+        can.x += dx * pull;
+        can.y += dy * pull * 1.15;
+      }
+
+      if (dist < collectRadius) {
+        this.#collectFuelCanister(can);
+        this.fuelCans.splice(i, 1);
+        continue;
+      }
+
+      if (can.y > height * 0.45) {
+        this.fuelCans.splice(i, 1);
+      }
+    }
+
+    for (let i = this.pickupBursts.length - 1; i >= 0; i--) {
+      const b = this.pickupBursts[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt * 2.4;
+      if (b.life <= 0) this.pickupBursts.splice(i, 1);
+    }
+
+    for (let i = this.pickupRings.length - 1; i >= 0; i--) {
+      const r = this.pickupRings[i];
+      r.radius += dt * 210;
+      r.life -= dt * 2.4;
+      if (r.life <= 0) this.pickupRings.splice(i, 1);
+    }
+
+    for (let i = this.floatingPopups.length - 1; i >= 0; i--) {
+      const fp = this.floatingPopups[i];
+      fp.y -= dt * 52;
+      fp.life -= dt * 1.25;
+      if (fp.life <= 0) this.floatingPopups.splice(i, 1);
+    }
+  }
+
+  #spawnFuelCanister(roadHalfW, height) {
+    const isSideRoute = Math.random() < 0.36;
+    let x;
+    if (isSideRoute) {
+      const side = Math.random() > 0.5 ? 1 : -1;
+      x = side * (roadHalfW - 36);
+    } else {
+      const lanes = [-roadHalfW * 0.52, 0, roadHalfW * 0.52];
+      x = lanes[Math.floor(Math.random() * lanes.length)];
+    }
+
+    this.fuelCans.push({
+      x,
+      y: -height * 0.85,
+      isSideRoute,
+      fuelValue: isSideRoute ? 26 : 16,
+      points: isSideRoute ? 300 : 100,
+      phase: Math.random() * Math.PI * 2,
+      magnetized: false,
+    });
+  }
+
+  #collectFuelCanister(can) {
+    this.player.fuel = Math.min(100, this.player.fuel + can.fuelValue);
+    this.player.score += can.points;
+    this.refuelFlash = 0.38;
+    this.sound.playFuelPickup(can.isSideRoute);
+
+    const burstColor = can.isSideRoute ? "#00f0ff" : "#ffb800";
+    this.pickupRings.push({
+      x: this.player.x,
+      y: 0,
+      radius: 18,
+      color: burstColor,
+      life: 1,
+    });
+
+    for (let i = 0; i < 16; i++) {
+      const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.25;
+      const spd = 90 + Math.random() * 170;
+      this.pickupBursts.push({
+        x: this.player.x,
+        y: 0,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color: i % 2 === 0 ? burstColor : "#00e676",
+        size: 2.5 + Math.random() * 2.5,
+        life: 1,
+      });
+    }
+
+    this.floatingPopups.push({
+      x: this.player.x,
+      y: -48,
+      text: can.isSideRoute ? `RISKY ROUTE +${can.points}!` : `+${can.fuelValue} FUEL`,
+      color: can.isSideRoute ? "#00f0ff" : "#00e676",
+      life: 1,
+    });
   }
 
   #handleBoundaryHit(side, impactSpeed) {
@@ -1754,13 +1913,15 @@ class RacingScene {
     // 3. Animated Roadside Scenery
     this.#drawScenery(ctx, roadCenterX, roadHalfW, time, glowEnabled);
 
-    // 4. Exhaust & Collision Sparks (in road-relative coordinates)
+    // 4. Fuel Canisters, Exhaust, Drift Marks & Pickup Bursts
     ctx.save();
     ctx.translate(roadCenterX, carScreenY);
     this.#drawParticles(ctx, glowEnabled);
+    this.#drawFuelCanisters(ctx, time, glowEnabled);
 
     // 5. Player Car (Top-Down)
     this.#drawTopDownCar(ctx, glowEnabled);
+    this.#drawFloatingPopups(ctx);
     ctx.restore();
 
     // 6. High-Speed Wind Streaks
@@ -1997,6 +2158,95 @@ class RacingScene {
       ctx.beginPath();
       ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    for (const r of this.pickupRings) {
+      ctx.globalAlpha = Math.max(0, r.life * 0.8);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 3;
+      if (glowEnabled) {
+        ctx.shadowColor = r.color;
+        ctx.shadowBlur = 14;
+      }
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (const b of this.pickupBursts) {
+      ctx.globalAlpha = Math.max(0, b.life);
+      ctx.fillStyle = b.color;
+      if (glowEnabled) {
+        ctx.shadowColor = b.color;
+        ctx.shadowBlur = 10;
+      }
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  #drawFuelCanisters(ctx, time, glowEnabled) {
+    for (const can of this.fuelCans) {
+      const bobY = Math.sin(can.phase) * 5;
+      const rot = Math.sin(can.phase * 0.7) * 0.24 + (can.magnetized ? time * 4 : 0);
+      const primary = can.isSideRoute ? "#00f0ff" : "#ffb800";
+      const dark = can.isSideRoute ? "#083344" : "#592800";
+
+      ctx.save();
+      ctx.translate(can.x, can.y + bobY);
+
+      // Pulsing neon ground halo
+      const haloR = can.magnetized ? 26 : 21 + Math.sin(can.phase) * 3;
+      ctx.strokeStyle = primary;
+      ctx.globalAlpha = can.magnetized ? 0.85 : 0.45;
+      ctx.lineWidth = 2;
+      if (glowEnabled) {
+        ctx.shadowColor = primary;
+        ctx.shadowBlur = can.isSideRoute ? 18 : 12;
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Rotating fuel canister body
+      ctx.globalAlpha = 1;
+      ctx.rotate(rot);
+      ctx.fillStyle = dark;
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-11, -14, 22, 28, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Canister handle & stripe
+      ctx.fillStyle = primary;
+      ctx.fillRect(-5, -18, 10, 4);
+      ctx.fillRect(-7, -3, 14, 6);
+
+      if (can.isSideRoute) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 9px Orbitron, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("2X", 0, 10);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  #drawFloatingPopups(ctx) {
+    ctx.save();
+    ctx.font = "900 13px Orbitron, sans-serif";
+    ctx.textAlign = "center";
+    for (const fp of this.floatingPopups) {
+      ctx.globalAlpha = Math.max(0, fp.life);
+      ctx.fillStyle = fp.color;
+      ctx.shadowColor = fp.color;
+      ctx.shadowBlur = 10;
+      ctx.fillText(fp.text, fp.x, fp.y);
     }
     ctx.restore();
   }
@@ -2694,6 +2944,11 @@ class FuelRushApp {
 
       const speedEl = document.getElementById("race-speed");
       const distEl = document.getElementById("race-distance");
+      const scoreEl = document.getElementById("race-score");
+      const fuelBarEl = document.getElementById("race-fuel-bar");
+      const fuelValEl = document.getElementById("race-fuel-val");
+      const fuelGaugeEl = document.getElementById("race-fuel-gauge");
+
       if (speedEl) {
         const kmh = Math.round(this.racingScene.player.speed * 0.42);
         speedEl.innerHTML = `${kmh} <small>KM/H</small>`;
@@ -2701,6 +2956,16 @@ class FuelRushApp {
       if (distEl) {
         const km = (this.racingScene.player.distancePx / 3200).toFixed(2);
         distEl.textContent = `${km} KM`;
+      }
+      if (scoreEl) {
+        scoreEl.textContent = String(this.racingScene.player.score);
+      }
+      const fuelPct = Math.round(this.racingScene.player.fuel);
+      if (fuelBarEl) fuelBarEl.style.width = `${fuelPct}%`;
+      if (fuelValEl) fuelValEl.textContent = `${fuelPct}%`;
+      if (fuelGaugeEl) {
+        fuelGaugeEl.classList.toggle("is-refueling", this.racingScene.refuelFlash > 0);
+        fuelGaugeEl.classList.toggle("is-low-fuel", fuelPct <= 25);
       }
     } else {
       const activeCar = CAR_ROSTER[this.state.browsingCarIndex];
