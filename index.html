@@ -119,7 +119,7 @@
           <span class="telemetry-sep" aria-hidden="true">/</span>
           <span class="telemetry-item">DPR: <strong id="canvas-dpr">1.0</strong></span>
           <span class="telemetry-sep" aria-hidden="true">/</span>
-          <span class="telemetry-item">BUILD: <strong>v0.3.0-garage</strong></span>
+          <span class="telemetry-item">BUILD: <strong>v0.4.0-worlds</strong></span>
         </div>
       </footer>
     </div>
@@ -207,6 +207,51 @@
               <span class="btn-sheen" aria-hidden="true"></span>
               <span class="select-btn-text">SELECT CAR</span>
               <span class="select-btn-sub" id="select-btn-sub">LOCK IN FOR RACE</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Phase 4: World & Level Selection Screen -->
+    <section id="level-overlay" class="screen-layer level-overlay" aria-label="World and Level Selection" hidden>
+      <header class="level-top">
+        <button type="button" id="btn-level-back" class="garage-back-btn">
+          <span aria-hidden="true">&lsaquo;</span>
+          <span>BACK</span>
+        </button>
+
+        <div class="level-title-wrap">
+          <p class="level-kicker">PHASE 4 // CIRCUIT SELECT</p>
+          <h2 id="world-heading" class="level-heading">NEON METROPOLIS</h2>
+        </div>
+
+        <div class="hud-badge hud-badge--right">
+          <span id="level-car-badge">CAR: APEX VORTEX</span>
+        </div>
+      </header>
+
+      <!-- 4 World Selector Tabs -->
+      <nav id="world-tabs" class="world-tabs" aria-label="Worlds"></nav>
+
+      <!-- Animated 5-Level Grid for Active World (20 Levels Total) -->
+      <div class="level-grid-wrap">
+        <div id="level-grid" class="level-grid" role="list"></div>
+      </div>
+
+      <!-- Bottom Action Bar with Selected Level Info + BACK & PLAY -->
+      <footer class="level-bottom">
+        <div class="level-summary-bar">
+          <div class="level-summary-info">
+            <span id="selected-level-tag" class="selected-level-tag">LEVEL 01 &bull; ROOKIE</span>
+            <strong id="selected-level-name" class="selected-level-name">MIDNIGHT EXPRESS</strong>
+          </div>
+
+          <div class="level-bottom-actions">
+            <button type="button" id="btn-level-play" class="select-glow-btn level-play-btn">
+              <span class="btn-sheen" aria-hidden="true"></span>
+              <span class="select-btn-text">PLAY</span>
+              <span class="select-btn-sub">START RACE</span>
             </button>
           </div>
         </div>

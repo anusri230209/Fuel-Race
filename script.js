@@ -14,6 +14,8 @@
 "use strict";
 
 const STORAGE_KEY_CAR = "fuelRush_selectedCar";
+const STORAGE_KEY_UNLOCKED = "fuelRush_highestUnlockedLevel";
+const STORAGE_KEY_LEVEL = "fuelRush_selectedLevel";
 
 const CONFIG = Object.freeze({
   canvasId: "game-canvas",
@@ -112,6 +114,69 @@ const CAR_ROSTER = Object.freeze([
       taillight: "#ff2a55",
       exhaust: "#00e676",
     },
+  },
+]);
+
+const WORLD_DATA = Object.freeze([
+  {
+    id: "neon-metropolis",
+    number: 1,
+    name: "NEON METROPOLIS",
+    theme: "metropolis",
+    accent: "#00f0ff",
+    glow: "rgba(0, 240, 255, 0.48)",
+    levels: [
+      { id: 1, name: "MIDNIGHT EXPRESS", difficulty: "ROOKIE", distance: "2.4 KM" },
+      { id: 2, name: "SKYLINE DRIFT", difficulty: "ROOKIE", distance: "2.8 KM" },
+      { id: 3, name: "HYPER OVERPASS", difficulty: "PRO", distance: "3.2 KM" },
+      { id: 4, name: "LASER TUNNEL", difficulty: "PRO", distance: "3.6 KM" },
+      { id: 5, name: "METRO KINGPIN", difficulty: "BOSS", distance: "4.2 KM" },
+    ],
+  },
+  {
+    id: "solar-canyon",
+    number: 2,
+    name: "SOLAR CANYON",
+    theme: "canyon",
+    accent: "#ffb800",
+    glow: "rgba(255, 184, 0, 0.52)",
+    levels: [
+      { id: 6, name: "DUST RUNNER", difficulty: "PRO", distance: "3.0 KM" },
+      { id: 7, name: "RED MESA SPRINT", difficulty: "PRO", distance: "3.4 KM" },
+      { id: 8, name: "SUNSET GORGE", difficulty: "ELITE", distance: "3.8 KM" },
+      { id: 9, name: "SCORCHED HIGHWAY", difficulty: "ELITE", distance: "4.2 KM" },
+      { id: 10, name: "CANYON APEX", difficulty: "BOSS", distance: "4.8 KM" },
+    ],
+  },
+  {
+    id: "glacier-circuit",
+    number: 3,
+    name: "GLACIER CIRCUIT",
+    theme: "glacier",
+    accent: "#66e3ff",
+    glow: "rgba(102, 227, 255, 0.52)",
+    levels: [
+      { id: 11, name: "FROSTLINE", difficulty: "ELITE", distance: "3.5 KM" },
+      { id: 12, name: "AURORA PASS", difficulty: "ELITE", distance: "3.9 KM" },
+      { id: 13, name: "CRYO HAIRPINS", difficulty: "EXPERT", distance: "4.4 KM" },
+      { id: 14, name: "BLIZZARD RUN", difficulty: "EXPERT", distance: "4.8 KM" },
+      { id: 15, name: "SUBZERO TITAN", difficulty: "BOSS", distance: "5.4 KM" },
+    ],
+  },
+  {
+    id: "volcanic-apex",
+    number: 4,
+    name: "VOLCANIC APEX",
+    theme: "volcanic",
+    accent: "#ff2a55",
+    glow: "rgba(255, 42, 85, 0.54)",
+    levels: [
+      { id: 16, name: "ASHEN RIDGE", difficulty: "EXPERT", distance: "4.2 KM" },
+      { id: 17, name: "MAGMA VIADUCT", difficulty: "EXPERT", distance: "4.6 KM" },
+      { id: 18, name: "OBSIDIAN RUSH", difficulty: "EXPERT", distance: "5.0 KM" },
+      { id: 19, name: "INFERNO GAUNTLET", difficulty: "BOSS", distance: "5.6 KM" },
+      { id: 20, name: "CALDERA SHOWDOWN", difficulty: "BOSS", distance: "6.5 KM" },
+    ],
   },
 ]);
 
@@ -1130,7 +1195,236 @@ class HeroCarRenderer {
 }
 
 /**
- * Main application coordinator for Phase 2 & Phase 3.
+ * Renders 4 unique animated canvas backgrounds for the World & Level Selection screen.
+ */
+class WorldBackgroundRenderer {
+  constructor() {
+    this.particles = Array.from({ length: 42 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      speed: 0.04 + Math.random() * 0.12,
+      size: 1.2 + Math.random() * 2.5,
+      phase: Math.random() * Math.PI * 2,
+    }));
+  }
+
+  update(dt, theme) {
+    const dirY = theme === "glacier" ? 1 : -1;
+    for (const p of this.particles) {
+      p.y += dirY * p.speed * dt;
+      if (p.y < 0) p.y = 1;
+      if (p.y > 1) p.y = 0;
+    }
+  }
+
+  render(ctx, width, height, time, world, glowEnabled) {
+    const horizonY = height * 0.54;
+    const { theme, accent } = world;
+
+    // 1. Sky Gradient per World
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    if (theme === "metropolis") {
+      skyGrad.addColorStop(0, "#04060e");
+      skyGrad.addColorStop(1, "#0d1b38");
+    } else if (theme === "canyon") {
+      skyGrad.addColorStop(0, "#14070e");
+      skyGrad.addColorStop(0.6, "#3a1216");
+      skyGrad.addColorStop(1, "#6b290f");
+    } else if (theme === "glacier") {
+      skyGrad.addColorStop(0, "#040b18");
+      skyGrad.addColorStop(0.65, "#0a223b");
+      skyGrad.addColorStop(1, "#123b57");
+    } else {
+      skyGrad.addColorStop(0, "#0a0306");
+      skyGrad.addColorStop(0.6, "#26070d");
+      skyGrad.addColorStop(1, "#520d15");
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, horizonY + 2);
+
+    // 2. Theme-Specific Sky & Horizon Features
+    if (theme === "metropolis") {
+      this.#drawMetropolisSky(ctx, width, horizonY, time, accent, glowEnabled);
+    } else if (theme === "canyon") {
+      this.#drawCanyonSky(ctx, width, horizonY, time, accent);
+    } else if (theme === "glacier") {
+      this.#drawGlacierSky(ctx, width, horizonY, time, accent, glowEnabled);
+    } else {
+      this.#drawVolcanicSky(ctx, width, horizonY, time, accent, glowEnabled);
+    }
+
+    // 3. Perspective Ground Grid
+    const groundGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+    groundGrad.addColorStop(0, "#070a14");
+    groundGrad.addColorStop(1, "#03050a");
+    ctx.fillStyle = groundGrad;
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+
+    ctx.save();
+    ctx.strokeStyle = `${accent}24`;
+    ctx.lineWidth = 1;
+    const centerX = width * 0.5;
+    for (let i = -12; i <= 12; i++) {
+      ctx.beginPath();
+      ctx.moveTo(centerX + i * 26, horizonY);
+      ctx.lineTo(centerX + i * 125, height);
+      ctx.stroke();
+    }
+    const scroll = (time * 0.45) % 1;
+    for (let r = 0; r < 8; r++) {
+      const p = Math.pow(((r + scroll) / 8), 1.8);
+      const y = horizonY + p * (height - horizonY);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 4. Atmospheric Particles (Snow / Embers / Sparks)
+    ctx.save();
+    for (const p of this.particles) {
+      const alpha = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(time * 2.5 + p.phase));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = theme === "glacier" ? "#e0f7ff" : accent;
+      ctx.fillRect(p.x * width, p.y * height, p.size, p.size);
+    }
+    ctx.restore();
+  }
+
+  #drawMetropolisSky(ctx, width, horizonY, time, accent, glowEnabled) {
+    ctx.save();
+    for (let i = 0; i < 24; i++) {
+      const bx = (i / 24) * width;
+      const bw = width / 24 + 1;
+      const bh = 30 + ((i * 37) % 85);
+      ctx.fillStyle = "#060b18";
+      ctx.fillRect(bx, horizonY - bh, bw, bh);
+      ctx.fillStyle = `${accent}33`;
+      ctx.fillRect(bx, horizonY - bh, bw, 2);
+    }
+    if (glowEnabled) {
+      ctx.strokeStyle = `${accent}2a`;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const lx = ((i * 0.27 + time * 0.04) % 1) * width;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx, horizonY);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  #drawCanyonSky(ctx, width, horizonY, time, accent) {
+    ctx.save();
+    const sunR = Math.min(width, horizonY) * 0.28;
+    const sunGrad = ctx.createRadialGradient(width * 0.5, horizonY - sunR * 0.2, 8, width * 0.5, horizonY - sunR * 0.2, sunR);
+    sunGrad.addColorStop(0, "#ffe28a");
+    sunGrad.addColorStop(0.5, "rgba(255, 136, 0, 0.45)");
+    sunGrad.addColorStop(1, "transparent");
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(width * 0.5, horizonY - sunR * 0.2, sunR, Math.PI, 0);
+    ctx.fill();
+
+    // Mesa silhouettes
+    ctx.fillStyle = "#1a090c";
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    ctx.lineTo(width * 0.12, horizonY - 68);
+    ctx.lineTo(width * 0.26, horizonY - 68);
+    ctx.lineTo(width * 0.34, horizonY - 22);
+    ctx.lineTo(width * 0.65, horizonY - 26);
+    ctx.lineTo(width * 0.74, horizonY - 78);
+    ctx.lineTo(width * 0.88, horizonY - 78);
+    ctx.lineTo(width, horizonY - 18);
+    ctx.lineTo(width, horizonY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = `${accent}55`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  #drawGlacierSky(ctx, width, horizonY, time, accent, glowEnabled) {
+    ctx.save();
+    // Shimmering Aurora Ribbons
+    for (let band = 0; band < 2; band++) {
+      ctx.beginPath();
+      const baseY = horizonY * (0.28 + band * 0.16);
+      ctx.moveTo(0, baseY);
+      for (let x = 0; x <= width; x += 32) {
+        const y = baseY + Math.sin(x * 0.008 + time * (0.8 + band * 0.3)) * 22;
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = band === 0 ? "rgba(0, 230, 180, 0.28)" : `${accent}36`;
+      ctx.lineWidth = 18;
+      if (glowEnabled) {
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = 22;
+      }
+      ctx.stroke();
+    }
+
+    // Jagged ice peaks
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#08192b";
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    const peaks = [0.12, 0.28, 0.44, 0.62, 0.78, 0.92];
+    peaks.forEach((px, idx) => {
+      const h = idx % 2 === 0 ? 78 : 52;
+      ctx.lineTo(width * px, horizonY - h);
+      ctx.lineTo(width * (px + 0.09), horizonY - 16);
+    });
+    ctx.lineTo(width, horizonY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  #drawVolcanicSky(ctx, width, horizonY, time, accent, glowEnabled) {
+    ctx.save();
+    const glow = ctx.createRadialGradient(width * 0.5, horizonY, 10, width * 0.5, horizonY, width * 0.45);
+    glow.addColorStop(0, "rgba(255, 68, 0, 0.36)");
+    glow.addColorStop(1, "transparent");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, horizonY);
+
+    // Volcano caldera silhouette
+    ctx.fillStyle = "#120407";
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    ctx.lineTo(width * 0.22, horizonY - 40);
+    ctx.lineTo(width * 0.39, horizonY - 96);
+    ctx.lineTo(width * 0.46, horizonY - 82);
+    ctx.lineTo(width * 0.54, horizonY - 82);
+    ctx.lineTo(width * 0.61, horizonY - 96);
+    ctx.lineTo(width * 0.8, horizonY - 36);
+    ctx.lineTo(width, horizonY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing magma rim
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    if (glowEnabled) {
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 14 + Math.sin(time * 3) * 4;
+    }
+    ctx.beginPath();
+    ctx.moveTo(width * 0.44, horizonY - 84);
+    ctx.lineTo(width * 0.56, horizonY - 84);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/**
+ * Main application coordinator for Phase 2, Phase 3 & Phase 4.
  */
 class FuelRushApp {
   constructor() {
@@ -1138,10 +1432,12 @@ class FuelRushApp {
     this.sound = new SoundEngine();
     this.roadScene = new NeonRoadScene();
     this.garageScene = new GarageScene();
+    this.worldBgRenderer = new WorldBackgroundRenderer();
     this.carRenderer = new HeroCarRenderer();
 
     this.menuOverlay = document.getElementById("ui-overlay");
     this.garageOverlay = document.getElementById("garage-overlay");
+    this.levelOverlay = document.getElementById("level-overlay");
     this.resolutionEl = document.getElementById(CONFIG.resolutionLabelId);
     this.dprEl = document.getElementById(CONFIG.dprLabelId);
     this.fpsEl = document.getElementById(CONFIG.fpsLabelId);
@@ -1151,14 +1447,21 @@ class FuelRushApp {
     this.toastEl = document.getElementById("arcade-toast");
 
     const savedCarIdx = this.#loadSavedCarIndex();
+    const highestUnlocked = this.#loadHighestUnlockedLevel();
+    const savedLevelId = this.#loadSavedLevelId(highestUnlocked);
+    const savedWorldIdx = Math.max(0, WORLD_DATA.findIndex((w) => w.levels.some((l) => l.id === savedLevelId)));
+
     this.state = {
-      screen: "menu", // "menu" | "garage"
+      screen: "menu", // "menu" | "garage" | "levels"
       glowEnabled: true,
       speedMultiplier: 1,
       standby: false,
       savedCarIndex: savedCarIdx,
       browsingCarIndex: savedCarIdx,
       selectedCar: CAR_ROSTER[savedCarIdx],
+      highestUnlockedLevel: highestUnlocked,
+      activeWorldIndex: savedWorldIdx,
+      selectedLevelId: savedLevelId,
     };
 
     // Smooth car switching transition state
@@ -1175,12 +1478,57 @@ class FuelRushApp {
     this.toastTimer = null;
 
     window.FUEL_RUSH_SELECTED_CAR = this.state.selectedCar;
+    window.FUEL_RUSH_UNLOCK_NEXT = () => this.#unlockNextLevel();
 
     this.#buildCarDots();
+    this.#buildWorldTabs();
     this.#bindEvents();
     this.#handleResize();
     this.#syncGarageUI();
+    this.#syncLevelUI();
     requestAnimationFrame((t) => this.#loop(t));
+  }
+
+  #loadHighestUnlockedLevel() {
+    try {
+      const val = parseInt(localStorage.getItem(STORAGE_KEY_UNLOCKED) || "1", 10);
+      if (Number.isFinite(val) && val >= 1 && val <= 20) return val;
+    } catch {
+      // Ignore storage restrictions
+    }
+    return 1;
+  }
+
+  #loadSavedLevelId(highestUnlocked) {
+    try {
+      const val = parseInt(localStorage.getItem(STORAGE_KEY_LEVEL) || "1", 10);
+      if (Number.isFinite(val) && val >= 1 && val <= highestUnlocked) return val;
+    } catch {
+      // Ignore storage restrictions
+    }
+    return 1;
+  }
+
+  #saveSelectedLevel(levelId) {
+    this.state.selectedLevelId = levelId;
+    try {
+      localStorage.setItem(STORAGE_KEY_LEVEL, String(levelId));
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  #unlockNextLevel() {
+    if (this.state.highestUnlockedLevel < 20) {
+      this.state.highestUnlockedLevel += 1;
+      try {
+        localStorage.setItem(STORAGE_KEY_UNLOCKED, String(this.state.highestUnlockedLevel));
+      } catch {
+        // Ignore storage restrictions
+      }
+      this.#buildWorldTabs();
+      this.#syncLevelUI();
+    }
   }
 
   #loadSavedCarIndex() {
@@ -1255,7 +1603,33 @@ class FuelRushApp {
       this.#saveSelectedCar(this.state.browsingCarIndex);
       this.sound.playIgnition();
       this.#syncGarageUI();
-      this.#showToast(`${this.state.selectedCar.name} LOCKED IN — READY FOR RACE`);
+      this.#syncLevelUI();
+      this.#setScreen("levels");
+      this.#showToast(`${this.state.selectedCar.name} SELECTED — CHOOSE YOUR CIRCUIT`);
+    });
+
+    // Level Selection Navigation
+    document.getElementById("btn-level-back")?.addEventListener("click", () => {
+      this.sound.playClick();
+      this.#setScreen("garage");
+    });
+
+    document.getElementById("btn-level-play")?.addEventListener("click", () => {
+      const level = this.#findLevelById(this.state.selectedLevelId);
+      const world = WORLD_DATA[this.state.activeWorldIndex];
+      if (!level || level.id > this.state.highestUnlockedLevel) {
+        this.sound.playClick();
+        this.#showToast("LEVEL LOCKED — COMPLETE PREVIOUS LEVEL FIRST");
+        return;
+      }
+      this.#saveSelectedLevel(level.id);
+      this.sound.playIgnition();
+      window.FUEL_RUSH_SESSION = {
+        car: this.state.selectedCar,
+        world,
+        level,
+      };
+      this.#showToast(`LAUNCHING ${world.name} // ${level.name} (${this.state.selectedCar.name})`);
     });
 
     // Keyboard navigation in Garage
@@ -1330,6 +1704,124 @@ class FuelRushApp {
     this.state.screen = screen;
     if (this.menuOverlay) this.menuOverlay.hidden = screen !== "menu";
     if (this.garageOverlay) this.garageOverlay.hidden = screen !== "garage";
+    if (this.levelOverlay) this.levelOverlay.hidden = screen !== "levels";
+  }
+
+  #findLevelById(levelId) {
+    for (const w of WORLD_DATA) {
+      const found = w.levels.find((l) => l.id === levelId);
+      if (found) return found;
+    }
+    return WORLD_DATA[0].levels[0];
+  }
+
+  #buildWorldTabs() {
+    const tabsWrap = document.getElementById("world-tabs");
+    if (!tabsWrap) return;
+    tabsWrap.innerHTML = "";
+
+    WORLD_DATA.forEach((world, idx) => {
+      const unlockedInWorld = world.levels.filter((l) => l.id <= this.state.highestUnlockedLevel).length;
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "world-tab";
+      tab.style.setProperty("--tab-accent", world.accent);
+      tab.style.setProperty("--tab-glow", world.glow);
+      tab.innerHTML = `
+        <span class="world-tab-num">WORLD 0${world.number}</span>
+        <span class="world-tab-name">${world.name}</span>
+        <span class="world-tab-progress">${unlockedInWorld} / ${world.levels.length} UNLOCKED</span>
+      `;
+      tab.addEventListener("click", () => {
+        if (this.state.activeWorldIndex === idx) return;
+        this.sound.playSwitch();
+        this.state.activeWorldIndex = idx;
+        this.#syncLevelUI();
+      });
+      tabsWrap.appendChild(tab);
+    });
+  }
+
+  #syncLevelUI() {
+    const world = WORLD_DATA[this.state.activeWorldIndex];
+    if (this.levelOverlay) {
+      this.levelOverlay.style.setProperty("--world-accent", world.accent);
+      this.levelOverlay.style.setProperty("--world-glow", world.glow);
+    }
+
+    const heading = document.getElementById("world-heading");
+    if (heading) heading.textContent = world.name;
+
+    const carBadge = document.getElementById("level-car-badge");
+    if (carBadge) carBadge.textContent = `CAR: ${this.state.selectedCar.name}`;
+
+    document.querySelectorAll("#world-tabs .world-tab").forEach((tab, idx) => {
+      tab.classList.toggle("is-active", idx === this.state.activeWorldIndex);
+    });
+
+    this.#renderLevelGrid(world);
+
+    const activeLevel = this.#findLevelById(this.state.selectedLevelId);
+    const tagEl = document.getElementById("selected-level-tag");
+    const nameEl = document.getElementById("selected-level-name");
+    if (tagEl) tagEl.textContent = `LEVEL ${String(activeLevel.id).padStart(2, "0")} • ${activeLevel.difficulty}`;
+    if (nameEl) nameEl.textContent = activeLevel.name;
+  }
+
+  #renderLevelGrid(world) {
+    const grid = document.getElementById("level-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    const lockSvg = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+      </svg>
+    `;
+
+    world.levels.forEach((level, idx) => {
+      const isUnlocked = level.id <= this.state.highestUnlockedLevel;
+      const isSelected = level.id === this.state.selectedLevelId;
+      const diffClass = `diff-badge--${level.difficulty.toLowerCase()}`;
+
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `level-card${isUnlocked ? "" : " is-locked"}${isSelected ? " is-selected" : ""}`;
+      card.style.setProperty("--card-idx", String(idx));
+      card.setAttribute("role", "listitem");
+      card.innerHTML = `
+        <span class="btn-sheen" aria-hidden="true"></span>
+        <div class="level-card-top">
+          <span class="level-num">${String(level.id).padStart(2, "0")}</span>
+          <span class="diff-badge ${diffClass}">${level.difficulty}</span>
+        </div>
+        <div class="level-card-body">
+          <strong class="level-name">${level.name}</strong>
+          <span class="level-meta">${level.distance} &bull; ${world.name}</span>
+        </div>
+        <div class="level-card-foot">
+          ${
+            isUnlocked
+              ? `<span class="level-status-open">${isSelected ? "SELECTED" : "READY"}</span><span>&rsaquo;</span>`
+              : `<span class="level-lock-pill">${lockSvg}<span>LOCKED</span></span>`
+          }
+        </div>
+      `;
+
+      card.addEventListener("click", () => {
+        if (!isUnlocked) {
+          this.sound.playClick();
+          this.#showToast(`LEVEL ${String(level.id).padStart(2, "0")} LOCKED — BEAT LEVEL ${String(level.id - 1).padStart(2, "0")} FIRST`);
+          return;
+        }
+        this.sound.playHover();
+        this.#saveSelectedLevel(level.id);
+        this.#syncLevelUI();
+      });
+
+      grid.appendChild(card);
+    });
   }
 
   #switchCarTo(newIndex, direction) {
@@ -1448,6 +1940,10 @@ class FuelRushApp {
         this.state.glowEnabled,
         this.state.selectedCar
       );
+    } else if (this.state.screen === "levels") {
+      const activeWorld = WORLD_DATA[this.state.activeWorldIndex];
+      this.worldBgRenderer.update(dt, activeWorld.theme);
+      this.worldBgRenderer.render(ctx, width, height, elapsedSec, activeWorld, this.state.glowEnabled);
     } else {
       const activeCar = CAR_ROSTER[this.state.browsingCarIndex];
       this.garageScene.update(dt);

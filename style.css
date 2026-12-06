@@ -1222,3 +1222,373 @@ body {
     grid-template-columns: 68px 1fr 24px;
   }
 }
+
+/* ==========================================================================
+   Phase 4: World & Level Selection Screen
+   ========================================================================== */
+.level-overlay {
+  --world-accent: #00f0ff;
+  --world-glow: rgba(0, 240, 255, 0.48);
+
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(0.65rem, 1.5vh, 1.15rem);
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  pointer-events: none;
+  animation: modal-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.level-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.level-title-wrap {
+  text-align: center;
+}
+
+.level-kicker {
+  font-size: clamp(0.62rem, 1vw, 0.78rem);
+  letter-spacing: 0.28em;
+  color: var(--world-accent);
+  text-shadow: 0 0 10px var(--world-glow);
+}
+
+.level-heading {
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.8vw, 1.95rem);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 20px var(--world-glow);
+}
+
+/* 4 World Tabs */
+.world-tabs {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.45rem, 1.2vw, 0.9rem);
+  width: min(980px, 96vw);
+  margin: 0 auto;
+}
+
+.world-tab {
+  --tab-accent: var(--world-accent);
+  --tab-glow: var(--world-glow);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: clamp(0.55rem, 1.2vw, 0.85rem) clamp(0.7rem, 1.5vw, 1.1rem);
+  background: var(--bg-carbon);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  text-align: left;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease;
+}
+
+.world-tab:hover,
+.world-tab:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--tab-accent);
+  color: var(--text-primary);
+  box-shadow: 0 0 18px var(--tab-glow);
+  outline: none;
+}
+
+.world-tab.is-active {
+  background: linear-gradient(135deg, rgba(16, 24, 46, 0.94), rgba(8, 12, 24, 0.96));
+  border-color: var(--tab-accent);
+  color: var(--text-primary);
+  box-shadow: 0 0 24px var(--tab-glow), inset 0 2px 0 var(--tab-accent);
+}
+
+.world-tab-num {
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  color: var(--tab-accent);
+}
+
+.world-tab-name {
+  font-size: clamp(0.72rem, 1.2vw, 0.92rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+}
+
+.world-tab-progress {
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  opacity: 0.78;
+}
+
+/* Animated Level Cards Grid */
+.level-grid-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 0.25rem 0;
+  pointer-events: auto;
+}
+
+.level-grid {
+  width: min(1040px, 96vw);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(0.6rem, 1.4vw, 1rem);
+}
+
+.level-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: clamp(148px, 23vh, 196px);
+  padding: clamp(0.85rem, 1.5vw, 1.15rem);
+  background: linear-gradient(155deg, rgba(14, 20, 38, 0.88), rgba(7, 10, 20, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+  animation: card-enter 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--card-idx, 0) * 60ms);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.28s ease;
+}
+
+.level-card:not(.is-locked):hover,
+.level-card:not(.is-locked):focus-visible {
+  transform: translateY(-6px) scale(1.025);
+  border-color: var(--world-accent);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65), 0 0 24px var(--world-glow);
+  outline: none;
+}
+
+.level-card:not(.is-locked):hover .btn-sheen,
+.level-card:not(.is-locked):focus-visible .btn-sheen {
+  transform: translateX(120%);
+}
+
+.level-card.is-selected {
+  border-color: var(--world-accent);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.65),
+    0 0 28px var(--world-glow),
+    inset 0 0 18px rgba(255, 255, 255, 0.06);
+}
+
+.level-card.is-locked {
+  opacity: 0.58;
+  cursor: not-allowed;
+  background: linear-gradient(155deg, rgba(10, 13, 22, 0.85), rgba(5, 7, 13, 0.92));
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.level-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.level-num {
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  font-weight: 900;
+  font-style: italic;
+  color: var(--world-accent);
+  text-shadow: 0 0 12px var(--world-glow);
+}
+
+.level-card.is-locked .level-num {
+  color: var(--text-muted);
+  text-shadow: none;
+}
+
+.diff-badge {
+  padding: 0.16rem 0.48rem;
+  font-family: var(--font-display);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  border-radius: 2px;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+}
+
+.diff-badge--rookie { color: #00e676; }
+.diff-badge--pro { color: #00f0ff; }
+.diff-badge--elite { color: #ffb800; }
+.diff-badge--expert { color: #ff6a00; }
+.diff-badge--boss { color: #ff2a55; }
+
+.level-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.level-name {
+  font-family: var(--font-display);
+  font-size: clamp(0.8rem, 1.25vw, 0.96rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+
+.level-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+
+.level-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+}
+
+.level-status-open {
+  color: var(--world-accent);
+}
+
+.level-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-muted);
+}
+
+.level-lock-pill svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Bottom Summary & PLAY Bar */
+.level-bottom {
+  display: flex;
+  justify-content: center;
+}
+
+.level-summary-bar {
+  pointer-events: auto;
+  width: min(860px, 96vw);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(0.7rem, 1.5vw, 1rem) clamp(1rem, 2vw, 1.5rem);
+  background: linear-gradient(145deg, rgba(10, 15, 28, 0.92), rgba(6, 9, 18, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 2px solid var(--world-accent);
+  backdrop-filter: blur(12px);
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+
+.level-summary-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.selected-level-tag {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  color: var(--world-accent);
+}
+
+.selected-level-name {
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 1.8vw, 1.25rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.level-play-btn {
+  --car-accent: var(--world-accent);
+  --car-glow: var(--world-glow);
+  min-width: 155px;
+  padding: 0.72rem 1.45rem;
+}
+
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Responsive Level Selection */
+@media (max-width: 900px) {
+  .level-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .world-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .level-card {
+    min-height: 132px;
+  }
+
+  .level-summary-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .level-play-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 400px) {
+  .level-grid {
+    grid-template-columns: 1fr;
+  }
+}
