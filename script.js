@@ -1483,9 +1483,12 @@ class RacingScene {
       distancePx: 0,
       fuel: 80,
       score: 0,
+      lives: 3,
       width: 44,
       height: 82,
     };
+
+    this.raceTime = 0;
 
     this.camera = {
       x: 0,
@@ -1533,6 +1536,8 @@ class RacingScene {
     this.player.distancePx = 0;
     this.player.fuel = 80;
     this.player.score = 0;
+    this.player.lives = 3;
+    this.raceTime = 0;
 
     this.camera.x = 0;
     this.camera.y = 0;
@@ -1751,6 +1756,7 @@ class RacingScene {
     }
 
     // 7. Fuel Consumption & Spawning / Magnetic Pickup
+    this.raceTime += dt;
     const drainRate = 2.0 + (this.player.speed / 720) * 2.2;
     this.player.fuel = Math.max(0, this.player.fuel - drainRate * dt);
     if (this.refuelFlash > 0) this.refuelFlash = Math.max(0, this.refuelFlash - dt);
@@ -2397,6 +2403,13 @@ class FuelRushApp {
     this.fpsTimer = 0;
     this.toastTimer = null;
 
+    // Smoothly interpolated HUD display values
+    this.hudDisplay = {
+      speed: 0,
+      score: 0,
+      fuel: 80,
+    };
+
     window.FUEL_RUSH_SELECTED_CAR = this.state.selectedCar;
     window.FUEL_RUSH_UNLOCK_NEXT = () => this.#unlockNextLevel();
 
@@ -2681,6 +2694,11 @@ class FuelRushApp {
 
   #startRace(car, world, level) {
     this.racingScene.reset(car, world, level);
+    this.hudDisplay = {
+      speed: this.racingScene.player.speed * 0.42,
+      score: 0,
+      fuel: this.racingScene.player.fuel,
+    };
     if (this.raceOverlay) {
       this.raceOverlay.style.setProperty("--race-accent", world.accent);
       this.raceOverlay.style.setProperty("--race-glow", world.glow);
@@ -2942,31 +2960,54 @@ class FuelRushApp {
       this.racingScene.update(dt, width, height);
       this.racingScene.render(ctx, width, height, elapsedSec, this.state.glowEnabled);
 
+      const smooth = 1 - Math.exp(-12 * dt);
+      const targetKmh = this.racingScene.player.speed * 0.42;
+      this.hudDisplay.speed += (targetKmh - this.hudDisplay.speed) * smooth;
+      this.hudDisplay.score += (this.racingScene.player.score - this.hudDisplay.score) * smooth;
+      this.hudDisplay.fuel += (this.racingScene.player.fuel - this.hudDisplay.fuel) * smooth;
+
       const speedEl = document.getElementById("race-speed");
       const distEl = document.getElementById("race-distance");
       const scoreEl = document.getElementById("race-score");
+      const timerEl = document.getElementById("race-timer");
       const fuelBarEl = document.getElementById("race-fuel-bar");
       const fuelValEl = document.getElementById("race-fuel-val");
       const fuelGaugeEl = document.getElementById("race-fuel-gauge");
+      const lowFuelBanner = document.getElementById("low-fuel-warning");
 
       if (speedEl) {
-        const kmh = Math.round(this.racingScene.player.speed * 0.42);
-        speedEl.innerHTML = `${kmh} <small>KM/H</small>`;
+        speedEl.innerHTML = `${Math.round(this.hudDisplay.speed)} <small>KM/H</small>`;
       }
       if (distEl) {
         const km = (this.racingScene.player.distancePx / 3200).toFixed(2);
         distEl.textContent = `${km} KM`;
       }
       if (scoreEl) {
-        scoreEl.textContent = String(this.racingScene.player.score);
+        scoreEl.textContent = String(Math.round(this.hudDisplay.score));
       }
-      const fuelPct = Math.round(this.racingScene.player.fuel);
-      if (fuelBarEl) fuelBarEl.style.width = `${fuelPct}%`;
+      if (timerEl) {
+        const totalSec = this.racingScene.raceTime;
+        const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+        const secs = String(Math.floor(totalSec % 60)).padStart(2, "0");
+        const tenths = Math.floor((totalSec % 1) * 10);
+        timerEl.textContent = `${mins}:${secs}.${tenths}`;
+      }
+
+      const fuelPct = Math.round(this.hudDisplay.fuel);
+      if (fuelBarEl) fuelBarEl.style.width = `${Math.max(0, Math.min(100, this.hudDisplay.fuel))}%`;
       if (fuelValEl) fuelValEl.textContent = `${fuelPct}%`;
+      const isLowFuel = this.racingScene.player.fuel <= 25;
       if (fuelGaugeEl) {
         fuelGaugeEl.classList.toggle("is-refueling", this.racingScene.refuelFlash > 0);
-        fuelGaugeEl.classList.toggle("is-low-fuel", fuelPct <= 25);
+        fuelGaugeEl.classList.toggle("is-low-fuel", isLowFuel);
       }
+      if (lowFuelBanner) {
+        lowFuelBanner.hidden = !isLowFuel;
+      }
+
+      document.querySelectorAll("#race-lives .life-pip").forEach((pip, idx) => {
+        pip.classList.toggle("is-active", idx < this.racingScene.player.lives);
+      });
     } else {
       const activeCar = CAR_ROSTER[this.state.browsingCarIndex];
       this.garageScene.update(dt);

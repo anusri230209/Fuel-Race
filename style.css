@@ -1617,6 +1617,109 @@ body {
   gap: 0.75rem;
 }
 
+.race-top-left,
+.race-top-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+/* 3-Life Indicator */
+.race-lives {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  background: var(--bg-carbon);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.life-pip {
+  width: 14px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  clip-path: polygon(50% 0%, 100% 35%, 82% 100%, 18% 100%, 0% 35%);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.life-pip.is-active {
+  background: var(--accent-crimson);
+  box-shadow: 0 0 12px rgba(255, 42, 85, 0.85);
+}
+
+/* Race Timer */
+.race-timer-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.32rem 0.85rem;
+  background: var(--bg-carbon);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 2px solid var(--race-accent);
+  backdrop-filter: blur(8px);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.timer-label {
+  font-size: 0.56rem;
+  letter-spacing: 0.22em;
+  color: var(--text-muted);
+}
+
+.timer-value {
+  font-family: var(--font-display);
+  font-size: clamp(0.82rem, 1.35vw, 1rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+/* Non-Blocking Low-Fuel Warning */
+.low-fuel-warning {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+  padding: 0.35rem 1.1rem;
+  background: rgba(45, 6, 14, 0.82);
+  border: 1px solid var(--accent-crimson);
+  color: #ffd6df;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  box-shadow: 0 0 24px rgba(255, 42, 85, 0.5);
+  animation: low-fuel-banner 0.85s ease-in-out infinite;
+}
+
+.low-fuel-warning[hidden] {
+  display: none;
+}
+
+.warning-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-crimson);
+  box-shadow: 0 0 10px var(--accent-crimson);
+}
+
+@keyframes low-fuel-banner {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+}
+
 .race-circuit-pill {
   display: flex;
   flex-direction: column;
