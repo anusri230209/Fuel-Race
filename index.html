@@ -21,7 +21,7 @@
     <div class="arcade-vignette" aria-hidden="true"></div>
 
     <!-- Responsive Main Menu UI Overlay -->
-    <div id="ui-overlay">
+    <div id="ui-overlay" class="screen-layer">
       <header class="hud-top">
         <div class="hud-badge">
           <span class="status-dot"></span>
@@ -119,10 +119,99 @@
           <span class="telemetry-sep" aria-hidden="true">/</span>
           <span class="telemetry-item">DPR: <strong id="canvas-dpr">1.0</strong></span>
           <span class="telemetry-sep" aria-hidden="true">/</span>
-          <span class="telemetry-item">BUILD: <strong>v0.2.0-menu</strong></span>
+          <span class="telemetry-item">BUILD: <strong>v0.3.0-garage</strong></span>
         </div>
       </footer>
     </div>
+
+    <!-- Phase 3: Animated Car Selection Screen -->
+    <section id="garage-overlay" class="screen-layer garage-overlay" aria-label="Car Selection Garage" hidden>
+      <header class="garage-top">
+        <button type="button" id="btn-garage-back" class="garage-back-btn">
+          <span aria-hidden="true">&lsaquo;</span>
+          <span>MAIN MENU</span>
+        </button>
+        <div class="garage-title-wrap">
+          <p class="garage-kicker">PHASE 3 // GARAGE BAY 01</p>
+          <h2 class="garage-heading">SELECT YOUR MACHINE</h2>
+        </div>
+        <div class="hud-badge hud-badge--right">
+          <span id="garage-saved-badge">SAVED: APEX VORTEX</span>
+        </div>
+      </header>
+
+      <!-- Middle Stage: Left / Right Switchers Flanking the Showcase -->
+      <div class="garage-stage">
+        <button
+          type="button"
+          id="btn-car-prev"
+          class="car-nav-btn car-nav-btn--prev"
+          aria-label="Previous car"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+
+        <div class="car-spotlight-spacer" aria-hidden="true"></div>
+
+        <button
+          type="button"
+          id="btn-car-next"
+          class="car-nav-btn car-nav-btn--next"
+          aria-label="Next car"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Bottom Info & Stats Panel + Glowing SELECT Button -->
+      <footer class="garage-bottom">
+        <div class="car-spec-card">
+          <div class="car-identity">
+            <div class="car-header-row">
+              <span id="car-class-badge" class="car-class-badge">AERO GT</span>
+              <div id="car-dots" class="car-dots" aria-label="Car index"></div>
+            </div>
+            <h3 id="car-name" class="car-name">APEX VORTEX</h3>
+            <p id="car-tagline" class="car-tagline">Balanced twin-turbo street interceptor with active aero.</p>
+          </div>
+
+          <div class="car-stats" aria-label="Car performance stats">
+            <div class="stat-row">
+              <span class="stat-label">TOP SPEED</span>
+              <div class="stat-bar-track"><div id="stat-speed" class="stat-bar-fill" style="width: 82%"></div></div>
+              <span id="val-speed" class="stat-val">82</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">ACCEL</span>
+              <div class="stat-bar-track"><div id="stat-accel" class="stat-bar-fill" style="width: 80%"></div></div>
+              <span id="val-accel" class="stat-val">80</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">HANDLING</span>
+              <div class="stat-bar-track"><div id="stat-handling" class="stat-bar-fill" style="width: 86%"></div></div>
+              <span id="val-handling" class="stat-val">86</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">NITRO</span>
+              <div class="stat-bar-track"><div id="stat-nitro" class="stat-bar-fill" style="width: 78%"></div></div>
+              <span id="val-nitro" class="stat-val">78</span>
+            </div>
+          </div>
+
+          <div class="garage-actions">
+            <button type="button" id="btn-select-car" class="select-glow-btn">
+              <span class="btn-sheen" aria-hidden="true"></span>
+              <span class="select-btn-text">SELECT CAR</span>
+              <span class="select-btn-sub" id="select-btn-sub">LOCK IN FOR RACE</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </section>
 
     <!-- Settings Modal -->
     <div id="modal-settings" class="arcade-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>

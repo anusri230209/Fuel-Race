@@ -1,16 +1,19 @@
 /**
- * FUEL RUSH — Phase 2: Animated Main Menu
+ * FUEL RUSH — Phase 2 & 3: Animated Main Menu & Car Selection Garage
  *
  * Modular Architecture:
- *  - CONFIG: Centralized palette, timing & rendering constants
+ *  - CONFIG & CAR_ROSTER: Theme constants & 4 unique racing cars
  *  - CanvasManager: High-DPI responsive canvas sizing
  *  - SoundEngine: Lightweight Web Audio API arcade SFX
- *  - NeonRoadScene: 60fps perspective neon highway, skyline & moving lights
- *  - HeroCarRenderer: Detailed arcade supercar with idle suspension, glow & exhaust
- *  - FuelRushApp: Main loop, UI interactions, settings & standby controls
+ *  - NeonRoadScene: 60fps perspective neon highway (Main Menu)
+ *  - GarageScene: 60fps animated neon garage & turntable (Car Selection)
+ *  - HeroCarRenderer: Parameterized supercar renderer with 4 distinct body styles
+ *  - FuelRushApp: Screen transitions, car switching animation & localStorage persistence
  */
 
 "use strict";
+
+const STORAGE_KEY_CAR = "fuelRush_selectedCar";
 
 const CONFIG = Object.freeze({
   canvasId: "game-canvas",
@@ -22,16 +25,95 @@ const CONFIG = Object.freeze({
     skyTop: "#04060c",
     skyMid: "#0b1124",
     skyHorizon: "#1a1333",
-    sunTop: "#ffb800",
-    sunBottom: "#ff2a55",
     asphaltTop: "#070a14",
     asphaltBottom: "#0e1528",
     cyan: "#00f0ff",
     amber: "#ffb800",
     crimson: "#ff2a55",
     orange: "#ff6a00",
+    violet: "#b84dff",
+    emerald: "#00e676",
   },
 });
+
+const CAR_ROSTER = Object.freeze([
+  {
+    id: "apex-vortex",
+    name: "APEX VORTEX",
+    carClass: "AERO GT",
+    tagline: "Balanced twin-turbo street interceptor with active carbon aero.",
+    style: "gt-wing",
+    stats: { speed: 84, accel: 82, handling: 88, nitro: 80 },
+    colors: {
+      bodyTop: "#233b6e",
+      bodyMid: "#111b36",
+      bodyDark: "#060a14",
+      accent: "#00f0ff",
+      glow: "rgba(0, 240, 255, 0.52)",
+      stripeA: "#ffb800",
+      stripeB: "#ff6a00",
+      taillight: "#ff2a55",
+      exhaust: "#00f0ff",
+    },
+  },
+  {
+    id: "solar-fury",
+    name: "SOLAR FURY",
+    carClass: "HYPER MUSCLE",
+    tagline: "Supercharged V8 straight-line monster built for blistering top speed.",
+    style: "muscle-twin",
+    stats: { speed: 96, accel: 76, handling: 72, nitro: 88 },
+    colors: {
+      bodyTop: "#7a2314",
+      bodyMid: "#360d0a",
+      bodyDark: "#120405",
+      accent: "#ffb800",
+      glow: "rgba(255, 184, 0, 0.55)",
+      stripeA: "#ffffff",
+      stripeB: "#ffb800",
+      taillight: "#ff4d00",
+      exhaust: "#ffb800",
+    },
+  },
+  {
+    id: "phantom-zero",
+    name: "PHANTOM ZERO",
+    carClass: "PROTOTYPE",
+    tagline: "Featherweight carbon-fiber chassis with razor-sharp cornering.",
+    style: "hyper-fin",
+    stats: { speed: 82, accel: 88, handling: 96, nitro: 78 },
+    colors: {
+      bodyTop: "#44226e",
+      bodyMid: "#1b0e33",
+      bodyDark: "#090514",
+      accent: "#b84dff",
+      glow: "rgba(184, 77, 255, 0.55)",
+      stripeA: "#00f0ff",
+      stripeB: "#b84dff",
+      taillight: "#ff2ad4",
+      exhaust: "#b84dff",
+    },
+  },
+  {
+    id: "emerald-viper",
+    name: "EMERALD VIPER",
+    carClass: "NITRO SPEC",
+    tagline: "High-revving street tuner tuned for explosive launches & boost.",
+    style: "cyber-wedge",
+    stats: { speed: 86, accel: 94, handling: 82, nitro: 95 },
+    colors: {
+      bodyTop: "#0e5e40",
+      bodyMid: "#072b20",
+      bodyDark: "#03110d",
+      accent: "#00e676",
+      glow: "rgba(0, 230, 118, 0.52)",
+      stripeA: "#00e676",
+      stripeB: "#b9ff3b",
+      taillight: "#ff2a55",
+      exhaust: "#00e676",
+    },
+  },
+]);
 
 /**
  * Manages the HTML5 canvas element, responsive full-screen sizing,
@@ -62,7 +144,7 @@ class CanvasManager {
 }
 
 /**
- * Synthesizes subtle arcade UI hover, click, and ignition sounds
+ * Synthesizes subtle arcade UI hover, click, switch, and ignition sounds
  * using the Web Audio API without external audio assets.
  */
 class SoundEngine {
@@ -117,6 +199,23 @@ class SoundEngine {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.11);
+  }
+
+  playSwitch() {
+    const ctx = this.#ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(360, now);
+    osc.frequency.exponentialRampToValueAtTime(720, now + 0.09);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
   }
 
   playIgnition() {
@@ -264,7 +363,6 @@ class NeonRoadScene {
     ctx.fillStyle = "#04060d";
     ctx.fillRect(0, horizonY, width, height - horizonY);
 
-    // Road trapezoid
     const roadGrad = ctx.createLinearGradient(0, horizonY, 0, height);
     roadGrad.addColorStop(0, CONFIG.colors.asphaltTop);
     roadGrad.addColorStop(1, CONFIG.colors.asphaltBottom);
@@ -299,7 +397,6 @@ class NeonRoadScene {
       ctx.fillStyle = "#070b18";
       ctx.fillRect(bx, by, bw, bh);
 
-      // Subtle lit rooftop / windows
       ctx.fillStyle =
         b.accent === "cyan" ? "rgba(0, 240, 255, 0.25)" : "rgba(255, 184, 0, 0.22)";
       ctx.fillRect(bx, by, bw, 1.5);
@@ -325,7 +422,6 @@ class NeonRoadScene {
   #drawRoadMarkings(ctx, width, height, horizonY, centerX, topHalfW, bottomHalfW, glowEnabled) {
     ctx.save();
 
-    // Subtle horizontal road ribs rushing toward camera
     const ribCount = 12;
     for (let i = 0; i < ribCount; i++) {
       const z = ((i / ribCount) + this.scrollOffset) % 1;
@@ -339,7 +435,6 @@ class NeonRoadScene {
       ctx.stroke();
     }
 
-    // Moving lane dashes (center + left/right lane dividers)
     const dashCount = 10;
     for (let i = 0; i < dashCount; i++) {
       const z0 = ((i / dashCount) + this.scrollOffset) % 1;
@@ -349,7 +444,6 @@ class NeonRoadScene {
       const p0 = this.#project(z0, horizonY, height, centerX, topHalfW, bottomHalfW);
       const p1 = this.#project(z1, horizonY, height, centerX, topHalfW, bottomHalfW);
 
-      // Center amber speed dashes
       ctx.strokeStyle = glowEnabled
         ? `rgba(255, 184, 0, ${(0.25 + p0.p * 0.65).toFixed(2)})`
         : "rgba(255, 184, 0, 0.5)";
@@ -359,7 +453,6 @@ class NeonRoadScene {
       ctx.lineTo(centerX, p1.y);
       ctx.stroke();
 
-      // Side lane cyan dashes
       const laneFrac = 0.48;
       ctx.strokeStyle = `rgba(0, 240, 255, ${(0.12 + p0.p * 0.32).toFixed(2)})`;
       ctx.lineWidth = 1 + p0.p * 2.2;
@@ -381,7 +474,6 @@ class NeonRoadScene {
       ctx.shadowBlur = 16;
     }
 
-    // Left neon crimson rail
     ctx.strokeStyle = CONFIG.colors.crimson;
     ctx.shadowColor = CONFIG.colors.crimson;
     ctx.lineWidth = 3;
@@ -390,7 +482,6 @@ class NeonRoadScene {
     ctx.lineTo(centerX - bottomHalfW, height);
     ctx.stroke();
 
-    // Right neon cyan rail
     ctx.strokeStyle = CONFIG.colors.cyan;
     ctx.shadowColor = CONFIG.colors.cyan;
     ctx.beginPath();
@@ -398,7 +489,6 @@ class NeonRoadScene {
     ctx.lineTo(centerX + bottomHalfW, height);
     ctx.stroke();
 
-    // Moving Roadside Neon Light Pylons
     const poleCount = 7;
     ctx.shadowBlur = glowEnabled ? 18 : 0;
 
@@ -410,7 +500,6 @@ class NeonRoadScene {
       const offsetOut = 10 + p * 26;
       const orbR = 2 + p * 5.5;
 
-      // Left Pylon (Crimson / Amber)
       const lx = centerX - halfW - offsetOut;
       ctx.strokeStyle = `rgba(255, 42, 85, ${(0.25 + p * 0.65).toFixed(2)})`;
       ctx.shadowColor = CONFIG.colors.crimson;
@@ -425,7 +514,6 @@ class NeonRoadScene {
       ctx.arc(lx, y - poleH, orbR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Right Pylon (Cyan)
       const rx = centerX + halfW + offsetOut;
       ctx.strokeStyle = `rgba(0, 240, 255, ${(0.25 + p * 0.65).toFixed(2)})`;
       ctx.shadowColor = CONFIG.colors.cyan;
@@ -471,9 +559,224 @@ class NeonRoadScene {
 }
 
 /**
- * Renders a detailed rear-chase arcade supercar on the neon road
- * with smooth idle suspension bounce, headlight beams, underglow,
- * pulsing LED taillights, and exhaust spark particles.
+ * Renders the Phase 3 animated neon garage background:
+ * architectural bay, overhead volumetric spotlight, holographic grid floor,
+ * rotating neon turntable ring, laser scanner sweep, and floating sparks.
+ */
+class GarageScene {
+  constructor() {
+    this.sparks = this.#createSparks(32);
+  }
+
+  #createSparks(count) {
+    const sparks = [];
+    for (let i = 0; i < count; i++) {
+      sparks.push({
+        x: Math.random(),
+        y: Math.random(),
+        vy: -(0.02 + Math.random() * 0.05),
+        vx: (Math.random() - 0.5) * 0.015,
+        size: 1 + Math.random() * 2.2,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+    return sparks;
+  }
+
+  update(dt) {
+    for (const s of this.sparks) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.y < 0.05) {
+        s.y = 0.95;
+        s.x = Math.random();
+      }
+    }
+  }
+
+  render(ctx, width, height, time, car, glowEnabled) {
+    const accent = car.colors.accent;
+    const centerX = width * 0.5;
+    const floorY = height * 0.56;
+    const platformY = height * 0.58;
+
+    // 1. Deep Garage Bay Backdrop
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+    wallGrad.addColorStop(0, "#04060d");
+    wallGrad.addColorStop(0.6, "#0b1224");
+    wallGrad.addColorStop(1, "#121b33");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, width, floorY + 2);
+
+    // 2. Architectural Garage Wall Panels & Neon Ceiling Light Strips
+    this.#drawGarageArchitecture(ctx, width, height, floorY, centerX, accent, glowEnabled);
+
+    // 3. Garage Floor & Perspective Holographic Grid
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, height);
+    floorGrad.addColorStop(0, "#070b16");
+    floorGrad.addColorStop(1, "#03050a");
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, floorY, width, height - floorY);
+
+    this.#drawFloorGrid(ctx, width, height, floorY, centerX, accent);
+
+    // 4. Volumetric Overhead Spotlight Cone
+    const coneGrad = ctx.createRadialGradient(centerX, platformY, 10, centerX, platformY, Math.min(width, height) * 0.45);
+    coneGrad.addColorStop(0, glowEnabled ? `${accent}33` : `${accent}1a`);
+    coneGrad.addColorStop(0.55, "rgba(0, 240, 255, 0.05)");
+    coneGrad.addColorStop(1, "transparent");
+    ctx.fillStyle = coneGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    const beamGrad = ctx.createLinearGradient(0, 0, 0, platformY);
+    beamGrad.addColorStop(0, `${accent}24`);
+    beamGrad.addColorStop(1, "transparent");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(centerX - width * 0.08, 0);
+    ctx.lineTo(centerX + width * 0.08, 0);
+    ctx.lineTo(centerX + Math.min(width * 0.34, 340), platformY + 40);
+    ctx.lineTo(centerX - Math.min(width * 0.34, 340), platformY + 40);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 5. Rotating Neon Turntable Ring
+    this.#drawTurntable(ctx, width, height, platformY, centerX, time, accent, glowEnabled);
+
+    // 6. Animated Laser Scanner Sweep
+    const scanProgress = (time * 0.38) % 1;
+    const scanY = floorY * 0.35 + scanProgress * (height * 0.45);
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.22 * Math.sin(scanProgress * Math.PI);
+    ctx.lineWidth = 1.5;
+    if (glowEnabled) {
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 12;
+    }
+    ctx.beginPath();
+    ctx.moveTo(width * 0.14, scanY);
+    ctx.lineTo(width * 0.86, scanY);
+    ctx.stroke();
+    ctx.restore();
+
+    // 7. Ambient Floating Garage Sparks
+    ctx.save();
+    for (const s of this.sparks) {
+      const alpha = 0.2 + 0.5 * (0.5 + 0.5 * Math.sin(time * 2.5 + s.phase));
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = alpha;
+      ctx.fillRect(s.x * width, s.y * height, s.size, s.size);
+    }
+    ctx.restore();
+  }
+
+  #drawGarageArchitecture(ctx, width, height, floorY, centerX, accent, glowEnabled) {
+    ctx.save();
+    // Side bay pillars
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+    ctx.lineWidth = 2;
+    const pillars = [0.15, 0.3, 0.7, 0.85];
+    for (const px of pillars) {
+      ctx.beginPath();
+      ctx.moveTo(width * px, 0);
+      ctx.lineTo(width * px, floorY);
+      ctx.stroke();
+    }
+
+    // Glowing overhead light bars
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3;
+    if (glowEnabled) {
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 16;
+    }
+    for (const offset of [-0.14, 0, 0.14]) {
+      const bx = centerX + width * offset;
+      ctx.beginPath();
+      ctx.moveTo(bx - 28, height * 0.11);
+      ctx.lineTo(bx + 28, height * 0.11);
+      ctx.stroke();
+    }
+
+    // Horizon bay trim line
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(width, floorY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  #drawFloorGrid(ctx, width, height, floorY, centerX, accent) {
+    ctx.save();
+    ctx.strokeStyle = `${accent}1e`;
+    ctx.lineWidth = 1;
+
+    // Perspective radial lines
+    const rays = 14;
+    for (let i = -rays; i <= rays; i++) {
+      ctx.beginPath();
+      ctx.moveTo(centerX + i * 24, floorY);
+      ctx.lineTo(centerX + i * 110, height);
+      ctx.stroke();
+    }
+
+    // Horizontal perspective grid lines
+    const rows = 7;
+    for (let r = 1; r <= rows; r++) {
+      const p = Math.pow(r / rows, 1.7);
+      const y = floorY + p * (height - floorY);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  #drawTurntable(ctx, width, height, platformY, centerX, time, accent, glowEnabled) {
+    ctx.save();
+    const rx = Math.min(width * 0.32, 270);
+    const ry = rx * 0.24;
+
+    // Outer turntable base
+    ctx.fillStyle = "rgba(8, 13, 26, 0.92)";
+    ctx.beginPath();
+    ctx.ellipse(centerX, platformY + 12, rx * 1.06, ry * 1.08, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing outer neon ring
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.5;
+    if (glowEnabled) {
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 18;
+    }
+    ctx.beginPath();
+    ctx.ellipse(centerX, platformY + 10, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rotating dashed inner ring
+    ctx.setLineDash([18, 14]);
+    ctx.lineDashOffset = -time * 48;
+    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.ellipse(centerX, platformY + 10, rx * 0.82, ry * 0.82, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
+/**
+ * Renders any car from CAR_ROSTER with smooth idle suspension bounce,
+ * distinct body/wing/stripe styling, headlights, underglow & exhaust particles.
  */
 class HeroCarRenderer {
   constructor() {
@@ -481,7 +784,6 @@ class HeroCarRenderer {
   }
 
   update(dt) {
-    // Emit subtle idle exhaust embers
     if (Math.random() < dt * 26) {
       const side = Math.random() > 0.5 ? 1 : -1;
       this.particles.push({
@@ -506,14 +808,22 @@ class HeroCarRenderer {
     }
   }
 
-  render(ctx, width, height, time, glowEnabled) {
-    // Position car cleanly in the lower road zone
-    const carCenterX = width * 0.5;
-    const baseY = height * (height < 640 ? 0.85 : 0.82);
-    const scale = Math.min(width / 820, height / 620, 1.32);
+  render(ctx, width, height, time, glowEnabled, car, options = {}) {
+    const {
+      xOffset = 0,
+      alpha = 1,
+      baseYFrac = height < 640 ? 0.85 : 0.82,
+      scaleBoost = 1,
+      showParticles = true,
+    } = options;
+
+    if (alpha <= 0.01) return;
+
+    const carCenterX = width * 0.5 + xOffset;
+    const baseY = height * baseYFrac;
+    const scale = Math.min(width / 820, height / 620, 1.32) * scaleBoost;
     const carScale = Math.max(0.56, scale);
 
-    // Idle engine suspension bounce + micro-vibration + subtle roll
     const bounceY = Math.sin(time * 2.7) * 2.4 * carScale;
     const engineVib = Math.sin(time * 32) * 0.35 * carScale;
     const idleRoll = Math.sin(time * 1.35) * 0.009;
@@ -523,37 +833,25 @@ class HeroCarRenderer {
     const carH = 88 * carScale;
 
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.translate(carCenterX, baseY + bounceY + engineVib);
     ctx.rotate(idleRoll);
 
-    // 1. Forward Headlight Beams onto the Road
-    this.#drawHeadlights(ctx, carW, carH, glowPulse);
-
-    // 2. Pulsing Neon Underglow & Contact Shadow
-    this.#drawUnderglow(ctx, carW, carH, glowPulse, glowEnabled);
-
-    // 3. Exhaust Ember Particles
-    this.#drawParticles(ctx, carW, carH, glowEnabled);
-
-    // 4. Wide Rear Tires
-    this.#drawTires(ctx, carW, carH);
-
-    // 5. Sculpted Widebody Chassis
-    this.#drawChassis(ctx, carW, carH);
-
-    // 6. Cockpit Glass & Roof
-    this.#drawCockpit(ctx, carW, carH);
-
-    // 7. GT Carbon Rear Wing / Spoiler
-    this.#drawSpoiler(ctx, carW, carH, glowEnabled);
-
-    // 8. Glowing LED Taillights & Twin Exhausts
-    this.#drawTaillightsAndExhaust(ctx, carW, carH, glowPulse, glowEnabled);
+    this.#drawHeadlights(ctx, carW, carH, glowPulse, car);
+    this.#drawUnderglow(ctx, carW, carH, glowPulse, glowEnabled, car);
+    if (showParticles) {
+      this.#drawParticles(ctx, carW, carH, glowEnabled, car);
+    }
+    this.#drawTires(ctx, carW, carH, car);
+    this.#drawChassis(ctx, carW, carH, car);
+    this.#drawCockpit(ctx, carW, carH, car);
+    this.#drawSpoiler(ctx, carW, carH, glowEnabled, car);
+    this.#drawTaillightsAndExhaust(ctx, carW, carH, glowPulse, glowEnabled, car);
 
     ctx.restore();
   }
 
-  #drawHeadlights(ctx, carW, carH, pulse) {
+  #drawHeadlights(ctx, carW, carH, pulse, car) {
     ctx.save();
     const beamLen = carH * 2.6;
     const leftX = -carW * 0.34;
@@ -561,10 +859,11 @@ class HeroCarRenderer {
 
     for (const bx of [leftX, rightX]) {
       const grad = ctx.createLinearGradient(bx, -carH * 0.35, bx, -beamLen);
-      grad.addColorStop(0, `rgba(0, 240, 255, ${(0.22 * pulse).toFixed(2)})`);
+      grad.addColorStop(0, `${car.colors.accent}38`);
       grad.addColorStop(1, "rgba(0, 240, 255, 0)");
 
       ctx.fillStyle = grad;
+      ctx.globalAlpha *= 0.65 + 0.35 * pulse;
       ctx.beginPath();
       ctx.moveTo(bx - carW * 0.05, -carH * 0.35);
       ctx.lineTo(bx + carW * 0.05, -carH * 0.35);
@@ -576,21 +875,22 @@ class HeroCarRenderer {
     ctx.restore();
   }
 
-  #drawUnderglow(ctx, carW, carH, pulse, glowEnabled) {
+  #drawUnderglow(ctx, carW, carH, pulse, glowEnabled, car) {
     ctx.save();
     if (glowEnabled) {
-      const underGrad = ctx.createRadialGradient(0, carH * 0.25, carW * 0.08, 0, carH * 0.25, carW * 0.65);
-      underGrad.addColorStop(0, `rgba(0, 240, 255, ${(0.42 * pulse).toFixed(2)})`);
-      underGrad.addColorStop(0.55, `rgba(255, 184, 0, ${(0.16 * pulse).toFixed(2)})`);
-      underGrad.addColorStop(1, "rgba(0, 240, 255, 0)");
+      const underGrad = ctx.createRadialGradient(0, carH * 0.25, carW * 0.08, 0, carH * 0.25, carW * 0.68);
+      underGrad.addColorStop(0, car.colors.glow);
+      underGrad.addColorStop(0.55, `${car.colors.stripeA}28`);
+      underGrad.addColorStop(1, "transparent");
 
+      ctx.globalAlpha *= 0.7 + 0.3 * pulse;
       ctx.fillStyle = underGrad;
       ctx.beginPath();
-      ctx.ellipse(0, carH * 0.28, carW * 0.66, carH * 0.36, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, carH * 0.28, carW * 0.68, carH * 0.36, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Contact shadow
+    ctx.globalAlpha = 1;
     ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
     ctx.beginPath();
     ctx.ellipse(0, carH * 0.24, carW * 0.5, carH * 0.2, 0, 0, Math.PI * 2);
@@ -598,15 +898,15 @@ class HeroCarRenderer {
     ctx.restore();
   }
 
-  #drawParticles(ctx, carW, carH, glowEnabled) {
+  #drawParticles(ctx, carW, carH, glowEnabled, car) {
     ctx.save();
     for (const p of this.particles) {
       const px = p.xOffset * carW;
       const py = carH * 0.16 + p.yOffset;
       ctx.globalAlpha = Math.max(0, p.life * 0.85);
-      ctx.fillStyle = p.life > 0.5 ? CONFIG.colors.amber : CONFIG.colors.crimson;
+      ctx.fillStyle = p.life > 0.5 ? car.colors.exhaust : car.colors.taillight;
       if (glowEnabled) {
-        ctx.shadowColor = CONFIG.colors.amber;
+        ctx.shadowColor = car.colors.exhaust;
         ctx.shadowBlur = 8;
       }
       ctx.beginPath();
@@ -616,7 +916,7 @@ class HeroCarRenderer {
     ctx.restore();
   }
 
-  #drawTires(ctx, carW, carH) {
+  #drawTires(ctx, carW, carH, car) {
     ctx.save();
     const tireW = carW * 0.14;
     const tireH = carH * 0.34;
@@ -628,53 +928,65 @@ class HeroCarRenderer {
       this.#roundRect(ctx, tx, tireY, tireW, tireH, 4);
       ctx.fill();
 
-      // Subtle rim highlight
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+      ctx.strokeStyle = `${car.colors.accent}44`;
       ctx.lineWidth = 1;
       ctx.strokeRect(tx + 2, tireY + 4, tireW - 4, tireH - 8);
     }
     ctx.restore();
   }
 
-  #drawChassis(ctx, carW, carH) {
+  #drawChassis(ctx, carW, carH, car) {
     ctx.save();
-
-    // Main widebody silhouette
     const bodyGrad = ctx.createLinearGradient(0, -carH * 0.55, 0, carH * 0.25);
-    bodyGrad.addColorStop(0, "#23345c");
-    bodyGrad.addColorStop(0.45, "#111930");
-    bodyGrad.addColorStop(1, "#070b14");
+    bodyGrad.addColorStop(0, car.colors.bodyTop);
+    bodyGrad.addColorStop(0.45, car.colors.bodyMid);
+    bodyGrad.addColorStop(1, car.colors.bodyDark);
 
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
-    ctx.moveTo(-carW * 0.36, -carH * 0.28);
-    ctx.lineTo(-carW * 0.47, -carH * 0.04);
-    ctx.lineTo(-carW * 0.45, carH * 0.18);
-    ctx.lineTo(-carW * 0.32, carH * 0.24);
-    ctx.lineTo(carW * 0.32, carH * 0.24);
-    ctx.lineTo(carW * 0.45, carH * 0.18);
-    ctx.lineTo(carW * 0.47, -carH * 0.04);
-    ctx.lineTo(carW * 0.36, -carH * 0.28);
+    if (car.style === "cyber-wedge") {
+      ctx.moveTo(-carW * 0.32, -carH * 0.32);
+      ctx.lineTo(-carW * 0.49, -carH * 0.02);
+      ctx.lineTo(-carW * 0.44, carH * 0.2);
+      ctx.lineTo(carW * 0.44, carH * 0.2);
+      ctx.lineTo(carW * 0.49, -carH * 0.02);
+      ctx.lineTo(carW * 0.32, -carH * 0.32);
+    } else {
+      ctx.moveTo(-carW * 0.36, -carH * 0.28);
+      ctx.lineTo(-carW * 0.47, -carH * 0.04);
+      ctx.lineTo(-carW * 0.45, carH * 0.18);
+      ctx.lineTo(-carW * 0.32, carH * 0.24);
+      ctx.lineTo(carW * 0.32, carH * 0.24);
+      ctx.lineTo(carW * 0.45, carH * 0.18);
+      ctx.lineTo(carW * 0.47, -carH * 0.04);
+      ctx.lineTo(carW * 0.36, -carH * 0.28);
+    }
     ctx.closePath();
     ctx.fill();
 
-    // Metallic rim outline
-    ctx.strokeStyle = "rgba(0, 240, 255, 0.38)";
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = `${car.colors.accent}70`;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Racing center stripe (Amber/Orange)
+    // Distinct racing stripe patterns per car style
     const stripeGrad = ctx.createLinearGradient(0, -carH * 0.3, 0, carH * 0.15);
-    stripeGrad.addColorStop(0, CONFIG.colors.amber);
-    stripeGrad.addColorStop(1, CONFIG.colors.orange);
+    stripeGrad.addColorStop(0, car.colors.stripeA);
+    stripeGrad.addColorStop(1, car.colors.stripeB);
     ctx.fillStyle = stripeGrad;
-    ctx.beginPath();
-    ctx.moveTo(-carW * 0.055, -carH * 0.28);
-    ctx.lineTo(carW * 0.055, -carH * 0.28);
-    ctx.lineTo(carW * 0.08, carH * 0.16);
-    ctx.lineTo(-carW * 0.08, carH * 0.16);
-    ctx.closePath();
-    ctx.fill();
+
+    if (car.style === "muscle-twin") {
+      for (const s of [-1, 1]) {
+        ctx.fillRect(s * carW * 0.075 - carW * 0.03, -carH * 0.28, carW * 0.055, carH * 0.42);
+      }
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-carW * 0.055, -carH * 0.28);
+      ctx.lineTo(carW * 0.055, -carH * 0.28);
+      ctx.lineTo(carW * 0.08, carH * 0.16);
+      ctx.lineTo(-carW * 0.08, carH * 0.16);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // Rear diffuser
     ctx.fillStyle = "#05070c";
@@ -689,7 +1001,7 @@ class HeroCarRenderer {
     ctx.restore();
   }
 
-  #drawCockpit(ctx, carW, carH) {
+  #drawCockpit(ctx, carW, carH, car) {
     ctx.save();
     const glassGrad = ctx.createLinearGradient(0, -carH * 0.56, 0, -carH * 0.14);
     glassGrad.addColorStop(0, "#10213f");
@@ -705,7 +1017,12 @@ class HeroCarRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Specular glass streak
+    // Prototype dorsal fin for Phantom Zero
+    if (car.style === "hyper-fin") {
+      ctx.fillStyle = car.colors.accent;
+      ctx.fillRect(-carW * 0.015, -carH * 0.56, carW * 0.03, carH * 0.24);
+    }
+
     ctx.fillStyle = "rgba(180, 245, 255, 0.18)";
     ctx.beginPath();
     ctx.moveTo(-carW * 0.14, -carH * 0.5);
@@ -717,14 +1034,26 @@ class HeroCarRenderer {
     ctx.restore();
   }
 
-  #drawSpoiler(ctx, carW, carH, glowEnabled) {
+  #drawSpoiler(ctx, carW, carH, glowEnabled, car) {
     ctx.save();
-    // Wing struts
+    if (car.style === "muscle-twin") {
+      // Low-profile lip spoiler
+      ctx.fillStyle = "#0d111d";
+      ctx.fillRect(-carW * 0.4, -carH * 0.25, carW * 0.8, carH * 0.07);
+      ctx.strokeStyle = car.colors.accent;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-carW * 0.4, -carH * 0.25);
+      ctx.lineTo(carW * 0.4, -carH * 0.25);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     ctx.fillStyle = "#090e1a";
     ctx.fillRect(-carW * 0.24, -carH * 0.36, carW * 0.045, carH * 0.16);
     ctx.fillRect(carW * 0.195, -carH * 0.36, carW * 0.045, carH * 0.16);
 
-    // Main carbon wing blade
     ctx.fillStyle = "#0f172a";
     ctx.beginPath();
     ctx.moveTo(-carW * 0.45, -carH * 0.4);
@@ -734,11 +1063,10 @@ class HeroCarRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Neon cyan edge highlight on spoiler
-    ctx.strokeStyle = CONFIG.colors.cyan;
+    ctx.strokeStyle = car.colors.accent;
     ctx.lineWidth = 1.6;
     if (glowEnabled) {
-      ctx.shadowColor = CONFIG.colors.cyan;
+      ctx.shadowColor = car.colors.accent;
       ctx.shadowBlur = 10;
     }
     ctx.beginPath();
@@ -748,29 +1076,26 @@ class HeroCarRenderer {
     ctx.restore();
   }
 
-  #drawTaillightsAndExhaust(ctx, carW, carH, pulse, glowEnabled) {
+  #drawTaillightsAndExhaust(ctx, carW, carH, pulse, glowEnabled, car) {
     ctx.save();
     if (glowEnabled) {
-      ctx.shadowColor = CONFIG.colors.crimson;
+      ctx.shadowColor = car.colors.taillight;
       ctx.shadowBlur = 18 * pulse;
     }
 
-    // Left & Right wraparound LED taillights
-    ctx.fillStyle = `rgba(255, 42, 85, ${(0.85 + 0.15 * pulse).toFixed(2)})`;
+    ctx.fillStyle = car.colors.taillight;
     for (const side of [-1, 1]) {
       const lx = side === -1 ? -carW * 0.42 : carW * 0.21;
       this.#roundRect(ctx, lx, -carH * 0.03, carW * 0.21, carH * 0.095, 3);
       ctx.fill();
 
-      // Bright inner LED core
-      ctx.fillStyle = "#ffd6df";
+      ctx.fillStyle = "#ffe5ec";
       this.#roundRect(ctx, lx + carW * 0.025, -carH * 0.005, carW * 0.16, carH * 0.035, 2);
       ctx.fill();
-      ctx.fillStyle = `rgba(255, 42, 85, ${(0.85 + 0.15 * pulse).toFixed(2)})`;
+      ctx.fillStyle = car.colors.taillight;
     }
 
-    // Twin glowing exhaust pipes
-    ctx.shadowColor = CONFIG.colors.amber;
+    ctx.shadowColor = car.colors.exhaust;
     ctx.shadowBlur = glowEnabled ? 14 * pulse : 0;
     for (const side of [-1, 1]) {
       const ex = side * carW * 0.25;
@@ -780,7 +1105,7 @@ class HeroCarRenderer {
       ctx.arc(ex, ey, carW * 0.034, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = `rgba(255, 184, 0, ${(0.65 + 0.35 * pulse).toFixed(2)})`;
+      ctx.fillStyle = car.colors.exhaust;
       ctx.beginPath();
       ctx.arc(ex, ey, carW * 0.021, 0, Math.PI * 2);
       ctx.fill();
@@ -805,15 +1130,18 @@ class HeroCarRenderer {
 }
 
 /**
- * Main application coordinator for Phase 2 Animated Main Menu.
+ * Main application coordinator for Phase 2 & Phase 3.
  */
 class FuelRushApp {
   constructor() {
     this.canvasManager = new CanvasManager(CONFIG.canvasId);
     this.sound = new SoundEngine();
     this.roadScene = new NeonRoadScene();
+    this.garageScene = new GarageScene();
     this.carRenderer = new HeroCarRenderer();
 
+    this.menuOverlay = document.getElementById("ui-overlay");
+    this.garageOverlay = document.getElementById("garage-overlay");
     this.resolutionEl = document.getElementById(CONFIG.resolutionLabelId);
     this.dprEl = document.getElementById(CONFIG.dprLabelId);
     this.fpsEl = document.getElementById(CONFIG.fpsLabelId);
@@ -822,10 +1150,23 @@ class FuelRushApp {
     this.exitModal = document.getElementById("modal-exit");
     this.toastEl = document.getElementById("arcade-toast");
 
+    const savedCarIdx = this.#loadSavedCarIndex();
     this.state = {
+      screen: "menu", // "menu" | "garage"
       glowEnabled: true,
       speedMultiplier: 1,
       standby: false,
+      savedCarIndex: savedCarIdx,
+      browsingCarIndex: savedCarIdx,
+      selectedCar: CAR_ROSTER[savedCarIdx],
+    };
+
+    // Smooth car switching transition state
+    this.switchAnim = {
+      active: false,
+      progress: 1,
+      direction: 1,
+      fromIndex: savedCarIdx,
     };
 
     this.lastTime = performance.now();
@@ -833,20 +1174,103 @@ class FuelRushApp {
     this.fpsTimer = 0;
     this.toastTimer = null;
 
+    window.FUEL_RUSH_SELECTED_CAR = this.state.selectedCar;
+
+    this.#buildCarDots();
     this.#bindEvents();
     this.#handleResize();
+    this.#syncGarageUI();
     requestAnimationFrame((t) => this.#loop(t));
+  }
+
+  #loadSavedCarIndex() {
+    try {
+      const savedId = localStorage.getItem(STORAGE_KEY_CAR);
+      if (savedId) {
+        const idx = CAR_ROSTER.findIndex((c) => c.id === savedId);
+        if (idx !== -1) return idx;
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+    return 0;
+  }
+
+  #saveSelectedCar(index) {
+    this.state.savedCarIndex = index;
+    this.state.selectedCar = CAR_ROSTER[index];
+    window.FUEL_RUSH_SELECTED_CAR = this.state.selectedCar;
+    try {
+      localStorage.setItem(STORAGE_KEY_CAR, this.state.selectedCar.id);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  #buildCarDots() {
+    const dotsWrap = document.getElementById("car-dots");
+    if (!dotsWrap) return;
+    dotsWrap.innerHTML = "";
+    CAR_ROSTER.forEach((car, idx) => {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "car-dot";
+      dot.setAttribute("aria-label", `Select ${car.name}`);
+      dot.addEventListener("click", () => {
+        if (idx === this.state.browsingCarIndex) return;
+        const dir = idx > this.state.browsingCarIndex ? 1 : -1;
+        this.#switchCarTo(idx, dir);
+      });
+      dotsWrap.appendChild(dot);
+    });
   }
 
   #bindEvents() {
     window.addEventListener("resize", () => this.#handleResize());
 
-    // Menu Buttons (PLAY, SETTINGS, EXIT)
-    const buttons = document.querySelectorAll(".arcade-btn");
-    buttons.forEach((btn) => {
+    // Main Menu Buttons
+    document.querySelectorAll(".arcade-btn").forEach((btn) => {
       btn.addEventListener("mouseenter", () => this.sound.playHover());
       btn.addEventListener("focus", () => this.sound.playHover());
       btn.addEventListener("click", () => this.#handleMenuAction(btn.dataset.action));
+    });
+
+    // Garage Navigation
+    document.getElementById("btn-garage-back")?.addEventListener("click", () => {
+      this.sound.playClick();
+      this.#setScreen("menu");
+    });
+
+    document.getElementById("btn-car-prev")?.addEventListener("click", () => {
+      const nextIdx = (this.state.browsingCarIndex - 1 + CAR_ROSTER.length) % CAR_ROSTER.length;
+      this.#switchCarTo(nextIdx, -1);
+    });
+
+    document.getElementById("btn-car-next")?.addEventListener("click", () => {
+      const nextIdx = (this.state.browsingCarIndex + 1) % CAR_ROSTER.length;
+      this.#switchCarTo(nextIdx, 1);
+    });
+
+    document.getElementById("btn-select-car")?.addEventListener("click", () => {
+      this.#saveSelectedCar(this.state.browsingCarIndex);
+      this.sound.playIgnition();
+      this.#syncGarageUI();
+      this.#showToast(`${this.state.selectedCar.name} LOCKED IN — READY FOR RACE`);
+    });
+
+    // Keyboard navigation in Garage
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        this.#closeModals();
+      } else if (this.state.screen === "garage") {
+        if (e.key === "ArrowLeft") {
+          const prevIdx = (this.state.browsingCarIndex - 1 + CAR_ROSTER.length) % CAR_ROSTER.length;
+          this.#switchCarTo(prevIdx, -1);
+        } else if (e.key === "ArrowRight") {
+          const nextIdx = (this.state.browsingCarIndex + 1) % CAR_ROSTER.length;
+          this.#switchCarTo(nextIdx, 1);
+        }
+      }
     });
 
     // Modal close triggers
@@ -857,29 +1281,18 @@ class FuelRushApp {
       });
     });
 
-    // Escape key closes open modals
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        this.#closeModals();
-      }
-    });
-
     // Settings controls
-    const toggleSfx = document.getElementById("toggle-sfx");
-    const toggleGlow = document.getElementById("toggle-glow");
-    const selectSpeed = document.getElementById("select-speed");
-
-    toggleSfx?.addEventListener("change", (e) => {
+    document.getElementById("toggle-sfx")?.addEventListener("change", (e) => {
       this.sound.enabled = e.target.checked;
       if (this.sound.enabled) this.sound.playClick();
     });
 
-    toggleGlow?.addEventListener("change", (e) => {
+    document.getElementById("toggle-glow")?.addEventListener("change", (e) => {
       this.state.glowEnabled = e.target.checked;
       this.sound.playClick();
     });
 
-    selectSpeed?.addEventListener("change", (e) => {
+    document.getElementById("select-speed")?.addEventListener("change", (e) => {
       this.state.speedMultiplier = parseFloat(e.target.value) || 1;
       this.sound.playClick();
     });
@@ -891,9 +1304,7 @@ class FuelRushApp {
       this.state.standby = !this.state.standby;
       this.state.speedMultiplier = this.state.standby ? 0.2 : 1;
       this.#showToast(
-        this.state.standby
-          ? "CABINET IN STANDBY MODE — PRESS PLAY TO RESUME"
-          : "SYSTEM ONLINE"
+        this.state.standby ? "CABINET IN STANDBY MODE — PRESS PLAY TO RESUME" : "SYSTEM ONLINE"
       );
     });
   }
@@ -903,7 +1314,9 @@ class FuelRushApp {
       this.sound.playIgnition();
       this.state.standby = false;
       this.state.speedMultiplier = parseFloat(document.getElementById("select-speed")?.value || "1");
-      this.#showToast("IGNITION ENGAGED — PHASE 3 GAMEPLAY READY NEXT!");
+      this.state.browsingCarIndex = this.state.savedCarIndex;
+      this.#syncGarageUI();
+      this.#setScreen("garage");
     } else if (action === "settings") {
       this.sound.playClick();
       if (this.settingsModal) this.settingsModal.hidden = false;
@@ -911,6 +1324,65 @@ class FuelRushApp {
       this.sound.playClick();
       if (this.exitModal) this.exitModal.hidden = false;
     }
+  }
+
+  #setScreen(screen) {
+    this.state.screen = screen;
+    if (this.menuOverlay) this.menuOverlay.hidden = screen !== "menu";
+    if (this.garageOverlay) this.garageOverlay.hidden = screen !== "garage";
+  }
+
+  #switchCarTo(newIndex, direction) {
+    if (newIndex === this.state.browsingCarIndex) return;
+    this.sound.playSwitch();
+    this.switchAnim = {
+      active: true,
+      progress: 0,
+      direction,
+      fromIndex: this.state.browsingCarIndex,
+    };
+    this.state.browsingCarIndex = newIndex;
+    this.#syncGarageUI();
+  }
+
+  #syncGarageUI() {
+    const car = CAR_ROSTER[this.state.browsingCarIndex];
+    const savedCar = CAR_ROSTER[this.state.savedCarIndex];
+
+    if (this.garageOverlay) {
+      this.garageOverlay.style.setProperty("--car-accent", car.colors.accent);
+      this.garageOverlay.style.setProperty("--car-glow", car.colors.glow);
+    }
+
+    const setText = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+
+    setText("car-class-badge", car.carClass);
+    setText("car-name", car.name);
+    setText("car-tagline", car.tagline);
+    setText("garage-saved-badge", `SAVED: ${savedCar.name}`);
+
+    const isCurrentlySaved = this.state.browsingCarIndex === this.state.savedCarIndex;
+    setText("select-btn-sub", isCurrentlySaved ? "CURRENTLY EQUIPPED" : "LOCK IN FOR RACE");
+
+    const stats = [
+      ["speed", car.stats.speed],
+      ["accel", car.stats.accel],
+      ["handling", car.stats.handling],
+      ["nitro", car.stats.nitro],
+    ];
+    for (const [key, val] of stats) {
+      const bar = document.getElementById(`stat-${key}`);
+      const num = document.getElementById(`val-${key}`);
+      if (bar) bar.style.width = `${val}%`;
+      if (num) num.textContent = String(val);
+    }
+
+    document.querySelectorAll("#car-dots .car-dot").forEach((dot, idx) => {
+      dot.classList.toggle("is-active", idx === this.state.browsingCarIndex);
+    });
   }
 
   #closeModals() {
@@ -953,14 +1425,67 @@ class FuelRushApp {
       this.fpsTimer = 0;
     }
 
-    // Update & Render 60fps Scene
-    const { ctx, width, height } = this.canvasManager;
-    this.roadScene.update(dt, this.state.speedMultiplier);
-    this.carRenderer.update(dt);
+    // Update smooth car switching animation
+    if (this.switchAnim.active) {
+      this.switchAnim.progress = Math.min(1, this.switchAnim.progress + dt * 3.4);
+      if (this.switchAnim.progress >= 1) {
+        this.switchAnim.active = false;
+      }
+    }
 
+    const { ctx, width, height } = this.canvasManager;
+    this.carRenderer.update(dt);
     ctx.clearRect(0, 0, width, height);
-    this.roadScene.render(ctx, width, height, elapsedSec, this.state.glowEnabled);
-    this.carRenderer.render(ctx, width, height, elapsedSec, this.state.glowEnabled);
+
+    if (this.state.screen === "menu") {
+      this.roadScene.update(dt, this.state.speedMultiplier);
+      this.roadScene.render(ctx, width, height, elapsedSec, this.state.glowEnabled);
+      this.carRenderer.render(
+        ctx,
+        width,
+        height,
+        elapsedSec,
+        this.state.glowEnabled,
+        this.state.selectedCar
+      );
+    } else {
+      const activeCar = CAR_ROSTER[this.state.browsingCarIndex];
+      this.garageScene.update(dt);
+      this.garageScene.render(ctx, width, height, elapsedSec, activeCar, this.state.glowEnabled);
+
+      const garageYFrac = height < 660 ? 0.53 : 0.54;
+      const garageScale = width < 600 ? 1.08 : 1.32;
+
+      if (this.switchAnim.active) {
+        const t = this.switchAnim.progress;
+        const ease = 1 - Math.pow(1 - t, 3);
+        const slideDist = Math.min(width * 0.42, 340);
+
+        // Outgoing car slides & fades out
+        const prevCar = CAR_ROSTER[this.switchAnim.fromIndex];
+        this.carRenderer.render(ctx, width, height, elapsedSec, this.state.glowEnabled, prevCar, {
+          xOffset: -this.switchAnim.direction * ease * slideDist,
+          alpha: 1 - ease,
+          baseYFrac: garageYFrac,
+          scaleBoost: garageScale,
+          showParticles: false,
+        });
+
+        // Incoming car slides & fades in
+        this.carRenderer.render(ctx, width, height, elapsedSec, this.state.glowEnabled, activeCar, {
+          xOffset: this.switchAnim.direction * (1 - ease) * slideDist,
+          alpha: ease,
+          baseYFrac: garageYFrac,
+          scaleBoost: garageScale,
+          showParticles: true,
+        });
+      } else {
+        this.carRenderer.render(ctx, width, height, elapsedSec, this.state.glowEnabled, activeCar, {
+          baseYFrac: garageYFrac,
+          scaleBoost: garageScale,
+        });
+      }
+    }
 
     requestAnimationFrame((t) => this.#loop(t));
   }
